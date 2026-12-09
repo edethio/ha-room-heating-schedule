@@ -1,0 +1,215 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Die Heizung ist bereits eingerichtet. Räume fügst du auf der Integrationsseite hinzu."
+    },
+    "step": {
+      "user": {
+        "title": "Heizung einrichten",
+        "description": "Hausweite Eingänge. Alles außer dem Namen ist optional; Räume fügst du danach mit „Raum hinzufügen“ an.",
+        "data": {
+          "name": "Name",
+          "alarm_entity": "Alarmanlage",
+          "alarm_away_states": "Alarmzustände für „niemand zu Hause“",
+          "alarm_night_states": "Alarmzustände für „Nacht“",
+          "persons": "Personen",
+          "motion_sensors": "Bewegungsmelder (jemand ist zu Hause)",
+          "motion_window": "Bewegung zählt als „zu Hause“ für",
+          "away_delay": "Abwesend, wenn niemand zu Hause ist seit",
+          "outdoor_sensor": "Außentemperatur",
+          "summer_threshold": "Heizung aus ab 24-h-Mittel von",
+          "summer_hysteresis": "Heizung wieder an unter Grenze minus"
+        },
+        "data_description": {
+          "alarm_entity": "Alarmzentrale oder eine beliebige Entität, deren Zustand away/night/home anzeigt.",
+          "alarm_away_states": "Groß-/Kleinschreibung egal, z. B. armed_away oder away.",
+          "alarm_night_states": "Nacht schaltet alle Räume auf ihr Schlaf-Preset.",
+          "persons": "Zu Hause, sobald eine davon zu Hause ist.",
+          "motion_sensors": "Kürzliche Bewegung zählt auch als „jemand zu Hause“ (Gäste, Personen ohne App).",
+          "outdoor_sensor": "Leer lassen, um ganzjährig zu heizen."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Haus-Einstellungen",
+        "data": {
+          "alarm_entity": "Alarmanlage",
+          "alarm_away_states": "Alarmzustände für „niemand zu Hause“",
+          "alarm_night_states": "Alarmzustände für „Nacht“",
+          "persons": "Personen",
+          "motion_sensors": "Bewegungsmelder (jemand ist zu Hause)",
+          "motion_window": "Bewegung zählt als „zu Hause“ für",
+          "away_delay": "Abwesend, wenn niemand zu Hause ist seit",
+          "outdoor_sensor": "Außentemperatur",
+          "summer_threshold": "Heizung aus ab 24-h-Mittel von",
+          "summer_hysteresis": "Heizung wieder an unter Grenze minus"
+        },
+        "data_description": {
+          "alarm_entity": "Alarmzentrale oder eine beliebige Entität, deren Zustand away/night/home anzeigt.",
+          "alarm_away_states": "Groß-/Kleinschreibung egal, z. B. armed_away oder away.",
+          "alarm_night_states": "Nacht schaltet alle Räume auf ihr Schlaf-Preset.",
+          "persons": "Zu Hause, sobald eine davon zu Hause ist.",
+          "motion_sensors": "Kürzliche Bewegung zählt auch als „jemand zu Hause“ (Gäste, Personen ohne App).",
+          "outdoor_sensor": "Leer lassen, um ganzjährig zu heizen."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "room": {
+      "entry_type": "Raum",
+      "initiate_flow": {
+        "user": "Raum hinzufügen"
+      },
+      "abort": {
+        "reconfigure_successful": "Raum aktualisiert."
+      },
+      "error": {
+        "sleep_window_incomplete": "Bitte Schlafenszeit und Aufstehzeit beide setzen oder beide leer lassen.",
+        "climate_in_use": "Dieses Thermostat gehört schon zu einem anderen Raum."
+      },
+      "step": {
+        "user": {
+          "title": "Raum hinzufügen",
+          "data": {
+            "name": "Raumname",
+            "climate_entity": "Thermostat (Better Thermostat)",
+            "schedule_entity": "Komfort-Zeitplan",
+            "bedtime": "Schlafenszeit",
+            "wakeup": "Aufstehzeit",
+            "occupancy_sensors": "Präsenzsensoren im Raum",
+            "occupancy_timeout": "Raum gilt als leer nach",
+            "window_sensors": "Fensterkontakte",
+            "max_hold": "Manuelle Änderung gilt höchstens",
+            "boost_minutes": "Boost dauert"
+          },
+          "data_description": {
+            "schedule_entity": "An = Komfortzeit, aus = Eco. Leer lassen für ganztägig Komfort.",
+            "bedtime": "Optional. Zwischen Schlafens- und Aufstehzeit nutzt der Raum sein Schlaf-Preset.",
+            "occupancy_sensors": "Optional. Ohne sie folgt der Raum nur seinem Zeitplan.",
+            "window_sensors": "Optional. Die Fenstererkennung von Better Thermostat wird zusätzlich genutzt.",
+            "max_hold": "Eine manuelle Änderung gilt bis zum nächsten Wechsel im Zeitplan, aber nie länger als das."
+          },
+          "sections": {
+            "presets": {
+              "name": "Preset-Namen am Thermostat",
+              "description": "Nur ändern, wenn dein Thermostat seine Presets anders nennt.",
+              "data": {
+                "preset_comfort": "Komfort",
+                "preset_eco": "Eco",
+                "preset_sleep": "Schlafen",
+                "preset_away": "Abwesend",
+                "preset_boost": "Boost"
+              }
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "Raum ändern",
+          "data": {
+            "name": "Raumname",
+            "climate_entity": "Thermostat (Better Thermostat)",
+            "schedule_entity": "Komfort-Zeitplan",
+            "bedtime": "Schlafenszeit",
+            "wakeup": "Aufstehzeit",
+            "occupancy_sensors": "Präsenzsensoren im Raum",
+            "occupancy_timeout": "Raum gilt als leer nach",
+            "window_sensors": "Fensterkontakte",
+            "max_hold": "Manuelle Änderung gilt höchstens",
+            "boost_minutes": "Boost dauert"
+          },
+          "data_description": {
+            "schedule_entity": "An = Komfortzeit, aus = Eco. Leer lassen für ganztägig Komfort.",
+            "bedtime": "Optional. Zwischen Schlafens- und Aufstehzeit nutzt der Raum sein Schlaf-Preset.",
+            "occupancy_sensors": "Optional. Ohne sie folgt der Raum nur seinem Zeitplan.",
+            "window_sensors": "Optional. Die Fenstererkennung von Better Thermostat wird zusätzlich genutzt.",
+            "max_hold": "Eine manuelle Änderung gilt bis zum nächsten Wechsel im Zeitplan, aber nie länger als das."
+          },
+          "sections": {
+            "presets": {
+              "name": "Preset-Namen am Thermostat",
+              "description": "Nur ändern, wenn dein Thermostat seine Presets anders nennt.",
+              "data": {
+                "preset_comfort": "Komfort",
+                "preset_eco": "Eco",
+                "preset_sleep": "Schlafen",
+                "preset_away": "Abwesend",
+                "preset_boost": "Boost"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "heating_season": { "name": "Heizperiode" },
+      "manual_hold": { "name": "Manuelle Änderung" },
+      "occupied": { "name": "Belegt" }
+    },
+    "button": {
+      "all_back_to_auto": { "name": "Alle Räume zurück auf Automatik" },
+      "back_to_auto": { "name": "Zurück auf Automatik" },
+      "boost": { "name": "Boost" }
+    },
+    "select": {
+      "heating_mode": {
+        "name": "Heizmodus",
+        "state": {
+          "auto": "Automatik",
+          "vacation": "Urlaub",
+          "off": "Aus"
+        }
+      }
+    },
+    "sensor": {
+      "house_state": {
+        "name": "Hauszustand",
+        "state": {
+          "home": "Zu Hause",
+          "away": "Abwesend",
+          "night": "Nacht"
+        }
+      },
+      "outdoor_mean": { "name": "Außentemperatur 24-h-Mittel" },
+      "desired_preset": {
+        "name": "Preset",
+        "state": {
+          "comfort": "Komfort",
+          "eco": "Eco",
+          "sleep": "Schlafen",
+          "away": "Abwesend",
+          "boost": "Boost",
+          "off": "Aus"
+        }
+      },
+      "reason": {
+        "name": "Status",
+        "state": {
+          "disabled": "Automatik aus",
+          "window_open": "Fenster offen",
+          "heating_off": "Heizung aus",
+          "summer": "Sommer",
+          "vacation": "Urlaub",
+          "boost": "Boost",
+          "manual": "Manuell geändert",
+          "house_away": "Niemand zu Hause",
+          "house_night": "Nacht",
+          "bedtime": "Schlafenszeit",
+          "comfort_time": "Komfortzeit",
+          "room_empty": "Raum leer",
+          "eco_time": "Eco-Zeit"
+        }
+      },
+      "auto_resumes": { "name": "Zurück auf Automatik um" }
+    },
+    "switch": {
+      "dry_run": { "name": "Testmodus" },
+      "automatic": { "name": "Automatik" }
+    }
+  }
+}

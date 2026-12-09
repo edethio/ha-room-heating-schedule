@@ -1,0 +1,215 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "The heating is already set up. Add rooms from the integration page."
+    },
+    "step": {
+      "user": {
+        "title": "Set up the heating",
+        "description": "House-wide inputs. Every field except the name is optional; add rooms afterwards with \"Add room\".",
+        "data": {
+          "name": "Name",
+          "alarm_entity": "Alarm system",
+          "alarm_away_states": "Alarm states meaning \"nobody home\"",
+          "alarm_night_states": "Alarm states meaning \"night\"",
+          "persons": "People",
+          "motion_sensors": "Motion sensors (someone is home)",
+          "motion_window": "Motion counts as \"home\" for",
+          "away_delay": "Away after nobody is home for",
+          "outdoor_sensor": "Outdoor temperature",
+          "summer_threshold": "Heating off when the 24 h mean reaches",
+          "summer_hysteresis": "Heating back on below threshold minus"
+        },
+        "data_description": {
+          "alarm_entity": "Alarm panel, or any entity whose state says away/night/home.",
+          "alarm_away_states": "Compared without case, e.g. armed_away or away.",
+          "alarm_night_states": "Night switches every room to its sleep preset.",
+          "persons": "Home when any of them is home.",
+          "motion_sensors": "Recent motion also counts as someone at home (guests, people without the app).",
+          "outdoor_sensor": "Leave empty to heat all year round."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "House settings",
+        "data": {
+          "alarm_entity": "Alarm system",
+          "alarm_away_states": "Alarm states meaning \"nobody home\"",
+          "alarm_night_states": "Alarm states meaning \"night\"",
+          "persons": "People",
+          "motion_sensors": "Motion sensors (someone is home)",
+          "motion_window": "Motion counts as \"home\" for",
+          "away_delay": "Away after nobody is home for",
+          "outdoor_sensor": "Outdoor temperature",
+          "summer_threshold": "Heating off when the 24 h mean reaches",
+          "summer_hysteresis": "Heating back on below threshold minus"
+        },
+        "data_description": {
+          "alarm_entity": "Alarm panel, or any entity whose state says away/night/home.",
+          "alarm_away_states": "Compared without case, e.g. armed_away or away.",
+          "alarm_night_states": "Night switches every room to its sleep preset.",
+          "persons": "Home when any of them is home.",
+          "motion_sensors": "Recent motion also counts as someone at home (guests, people without the app).",
+          "outdoor_sensor": "Leave empty to heat all year round."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "room": {
+      "entry_type": "Room",
+      "initiate_flow": {
+        "user": "Add room"
+      },
+      "abort": {
+        "reconfigure_successful": "Room updated."
+      },
+      "error": {
+        "sleep_window_incomplete": "Set both bedtime and wake-up time, or neither.",
+        "climate_in_use": "This thermostat already belongs to another room."
+      },
+      "step": {
+        "user": {
+          "title": "Add room",
+          "data": {
+            "name": "Room name",
+            "climate_entity": "Thermostat (Better Thermostat)",
+            "schedule_entity": "Comfort schedule",
+            "bedtime": "Bedtime",
+            "wakeup": "Wake-up time",
+            "occupancy_sensors": "Presence sensors in the room",
+            "occupancy_timeout": "Room counts as empty after",
+            "window_sensors": "Window contacts",
+            "max_hold": "Manual change lasts at most",
+            "boost_minutes": "Boost lasts"
+          },
+          "data_description": {
+            "schedule_entity": "On = comfort time, off = eco. Leave empty for comfort all day.",
+            "bedtime": "Optional. Between bedtime and wake-up the room uses its sleep preset.",
+            "occupancy_sensors": "Optional. Without them the room follows its schedule only.",
+            "window_sensors": "Optional. Better Thermostat's own window detection is used as well.",
+            "max_hold": "A manual change holds until the next schedule switch, but never longer than this."
+          },
+          "sections": {
+            "presets": {
+              "name": "Preset names on the thermostat",
+              "description": "Only change these if your thermostat calls its presets differently.",
+              "data": {
+                "preset_comfort": "Comfort",
+                "preset_eco": "Eco",
+                "preset_sleep": "Sleep",
+                "preset_away": "Away",
+                "preset_boost": "Boost"
+              }
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "Change room",
+          "data": {
+            "name": "Room name",
+            "climate_entity": "Thermostat (Better Thermostat)",
+            "schedule_entity": "Comfort schedule",
+            "bedtime": "Bedtime",
+            "wakeup": "Wake-up time",
+            "occupancy_sensors": "Presence sensors in the room",
+            "occupancy_timeout": "Room counts as empty after",
+            "window_sensors": "Window contacts",
+            "max_hold": "Manual change lasts at most",
+            "boost_minutes": "Boost lasts"
+          },
+          "data_description": {
+            "schedule_entity": "On = comfort time, off = eco. Leave empty for comfort all day.",
+            "bedtime": "Optional. Between bedtime and wake-up the room uses its sleep preset.",
+            "occupancy_sensors": "Optional. Without them the room follows its schedule only.",
+            "window_sensors": "Optional. Better Thermostat's own window detection is used as well.",
+            "max_hold": "A manual change holds until the next schedule switch, but never longer than this."
+          },
+          "sections": {
+            "presets": {
+              "name": "Preset names on the thermostat",
+              "description": "Only change these if your thermostat calls its presets differently.",
+              "data": {
+                "preset_comfort": "Comfort",
+                "preset_eco": "Eco",
+                "preset_sleep": "Sleep",
+                "preset_away": "Away",
+                "preset_boost": "Boost"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "heating_season": { "name": "Heating season" },
+      "manual_hold": { "name": "Manual change" },
+      "occupied": { "name": "Occupied" }
+    },
+    "button": {
+      "all_back_to_auto": { "name": "All rooms back to auto" },
+      "back_to_auto": { "name": "Back to auto" },
+      "boost": { "name": "Boost" }
+    },
+    "select": {
+      "heating_mode": {
+        "name": "Heating mode",
+        "state": {
+          "auto": "Automatic",
+          "vacation": "Vacation",
+          "off": "Off"
+        }
+      }
+    },
+    "sensor": {
+      "house_state": {
+        "name": "House state",
+        "state": {
+          "home": "Home",
+          "away": "Away",
+          "night": "Night"
+        }
+      },
+      "outdoor_mean": { "name": "Outdoor temperature 24 h mean" },
+      "desired_preset": {
+        "name": "Preset",
+        "state": {
+          "comfort": "Comfort",
+          "eco": "Eco",
+          "sleep": "Sleep",
+          "away": "Away",
+          "boost": "Boost",
+          "off": "Off"
+        }
+      },
+      "reason": {
+        "name": "Status",
+        "state": {
+          "disabled": "Automation off",
+          "window_open": "Window open",
+          "heating_off": "Heating off",
+          "summer": "Summer",
+          "vacation": "Vacation",
+          "boost": "Boost",
+          "manual": "Manual change",
+          "house_away": "Nobody home",
+          "house_night": "Night",
+          "bedtime": "Bedtime",
+          "comfort_time": "Comfort time",
+          "room_empty": "Room empty",
+          "eco_time": "Eco time"
+        }
+      },
+      "auto_resumes": { "name": "Back to auto at" }
+    },
+    "switch": {
+      "dry_run": { "name": "Dry run" },
+      "automatic": { "name": "Automatic" }
+    }
+  }
+}
