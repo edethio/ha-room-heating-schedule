@@ -1,0 +1,1 @@
+# ha-room-heating-schedule
