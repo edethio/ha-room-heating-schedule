@@ -32,6 +32,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     COMMAND_GRACE,
     COMMAND_REPEAT,
+    CONF_ACTIVITY_ENTITIES,
     CONF_ALARM_AWAY_STATES,
     CONF_ALARM_ENTITY,
     CONF_ALARM_NIGHT_STATES,
@@ -39,6 +40,9 @@ from .const import (
     CONF_BEDTIME,
     CONF_BOOST_MINUTES,
     CONF_CLIMATE,
+    CONF_COMFORT_NEEDS_PRESENCE,
+    CONF_HUMIDITY_LIMIT,
+    CONF_HUMIDITY_SENSOR,
     CONF_MAX_HOLD,
     CONF_MOTION_SENSORS,
     CONF_MOTION_WINDOW,
@@ -46,33 +50,64 @@ from .const import (
     CONF_OCCUPANCY_TIMEOUT,
     CONF_OUTDOOR_SENSOR,
     CONF_PERSONS,
+    CONF_PLAN_DAYS,
+    CONF_PLAN_WEEKDAYS,
+    CONF_PLAN_WEEKEND,
+    CONF_PREHEAT,
     CONF_PRESET_AWAY,
     CONF_PRESET_BOOST,
     CONF_PRESET_COMFORT,
     CONF_PRESET_ECO,
     CONF_PRESET_SLEEP,
     CONF_PRESETS,
+    CONF_ROOM_TYPE,
     CONF_SCHEDULE,
+    CONF_SLEEP_DELAY,
+    CONF_SLEEP_DETECTION,
+    CONF_SLEEP_EARLIEST,
+    CONF_SLEEP_LATEST,
+    CONF_START_BOOST,
     CONF_SUMMER_HYSTERESIS,
     CONF_SUMMER_THRESHOLD,
+    CONF_VALVE_EXERCISE,
     CONF_WAKEUP,
+    CONF_WINDOW_DROP,
     CONF_WINDOW_SENSORS,
+    DAY_KEYS,
     DEFAULT_ALARM_AWAY_STATES,
     DEFAULT_ALARM_NIGHT_STATES,
     DEFAULT_AWAY_DELAY,
     DEFAULT_BOOST_MINUTES,
+    DEFAULT_HUMIDITY_LIMIT,
     DEFAULT_MAX_HOLD,
     DEFAULT_MOTION_WINDOW,
     DEFAULT_OCCUPANCY_TIMEOUT,
+    DEFAULT_PREHEAT_MINUTES,
     DEFAULT_PRESETS,
+    DEFAULT_SLEEP_DELAY,
+    DEFAULT_SLEEP_EARLIEST,
+    DEFAULT_SLEEP_LATEST,
     DEFAULT_SUMMER_HYSTERESIS,
     DEFAULT_SUMMER_THRESHOLD,
     DOMAIN,
+    LEARN_AUTO,
+    LEARN_MODES,
+    LEARN_OFF,
     MEAN_WINDOW,
+    PREHEAT_MAX,
+    PREHEAT_MIN,
+    ROOM_TEMPLATES,
     SAMPLE_INTERVAL,
     STORAGE_VERSION,
     SUBENTRY_ROOM,
     TICK_INTERVAL,
+    VACATION_RETURN_LEAD,
+    VALVE_EXERCISE_HOUR,
+    VALVE_EXERCISE_MINUTES,
+    VALVE_EXERCISE_WEEKDAY,
+    WINDOW_DROP_HOLD,
+    WINDOW_DROP_KELVIN,
+    WINDOW_DROP_WINDOW,
 )
 from .logic import (
     Decision,
@@ -90,6 +125,19 @@ from .logic import (
     parse_time,
     rolling_mean,
 )
+from .plan import (
+    Block,
+    OccupancyModel,
+    PlanState,
+    SleepDetector,
+    build_week,
+    ema,
+    format_blocks,
+    plan_state,
+    shift_night,
+    temperature_drop,
+    unshift_night,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -98,6 +146,13 @@ _LOGGER = logging.getLogger(__name__)
 WINDOW_GRACE = timedelta(seconds=90)
 
 _BAD_STATES = {STATE_UNAVAILABLE, STATE_UNKNOWN}
+# States of activity entities (lights, media players, switches) that mean
+# somebody is awake in the room.
+_ACTIVE_STATES = {STATE_ON, "playing", "buffering"}
+
+PLAN_ENTITY = "entity"
+PLAN_FIXED = "fixed"
+PLAN_ALWAYS = "always"
 
 
 def _as_list(value: Any) -> list[str]:
@@ -117,6 +172,16 @@ def _parse_dt(value: Any) -> datetime | None:
         return dt_util.parse_datetime(str(value))
     except ValueError:
         return None
+
+
+def _seven(value: Any) -> list[float | None]:
+    if isinstance(value, list) and len(value) == 7:
+        return [None if v is None else float(v) for v in value]
+    return [None] * 7
+
+
+def _hhmm(minute: int) -> str:
+    return f"{minute // 60:02d}:{minute % 60:02d}"
 
 
 class _Listeners:
@@ -140,6 +205,10 @@ class _Listeners:
     def _notify(self) -> None:
         for update in list(self._listeners):
             update()
+
+    @callback
+    def async_notify(self) -> None:
+        self._notify()
 
 
 class HouseController(_Listeners):
@@ -171,6 +240,8 @@ class HouseController(_Listeners):
         self._raw_home_false_since: datetime | None = None
         self._last_motion: datetime | None = None
         self.started = False
+        self.vacation_until: datetime | None = None
+        self.valve_exercise_now = False
 
     # ------------------------------------------------------------ storage
     async def async_load(self) -> None:
@@ -185,6 +256,7 @@ class HouseController(_Listeners):
             (float(ts), float(v)) for ts, v in data.get("samples", [])
         ]
         self._room_data = dict(data.get("rooms", {}))
+        self.vacation_until = _parse_dt(data.get("vacation_until"))
 
     async def async_flush(self) -> None:
         await self._store.async_save(self._data_to_save())
@@ -209,6 +281,9 @@ class HouseController(_Listeners):
             "season_on": self.season_on,
             "samples": [list(s) for s in self._samples],
             "rooms": self._room_data,
+            "vacation_until": (
+                self.vacation_until.isoformat() if self.vacation_until else None
+            ),
         }
 
     # ----------------------------------------------------------- lifecycle
@@ -270,6 +345,9 @@ class HouseController(_Listeners):
     @callback
     def _on_tick(self, _now: datetime) -> None:
         self._take_sample()
+        now = dt_util.utcnow()
+        for room in self.rooms.values():
+            room.tick(now)
         self._update()
 
     def _float_state(self, entity_id: str | None) -> float | None:
@@ -373,6 +451,28 @@ class HouseController(_Listeners):
             self.season_on = season
             self.async_save()
 
+        local = dt_util.as_local(now)
+        self.valve_exercise_now = bool(
+            self.config.get(CONF_VALVE_EXERCISE)
+            and not self.season_on
+            and local.weekday() == VALVE_EXERCISE_WEEKDAY
+            and local.hour == VALVE_EXERCISE_HOUR
+            and local.minute < VALVE_EXERCISE_MINUTES
+        )
+
+        if (
+            self.heating_mode is HeatingMode.VACATION
+            and self.vacation_until is not None
+            and now >= self.vacation_until - VACATION_RETURN_LEAD
+        ):
+            _LOGGER.debug("Vacation ends, heating up for the return")
+            self.vacation_until = None
+            self.heating_mode = HeatingMode.AUTO
+            for room in self.rooms.values():
+                room.clear_hold(evaluate=False)
+                room.clear_boost(evaluate=False)
+            self.async_save()
+
         if new_state != self.state:
             old = self.state
             self.state = new_state
@@ -415,6 +515,39 @@ class HouseController(_Listeners):
         for room in self.rooms.values():
             room.back_to_auto()
 
+    @callback
+    def set_vacation_until(self, until: datetime | None) -> None:
+        self.vacation_until = until
+        self.async_save()
+        self._notify()
+        self._update()
+
+    @property
+    def heat_demand(self) -> list[str]:
+        """Names of the rooms that currently ask for comfort or boost."""
+        return [
+            room.name
+            for room in self.rooms.values()
+            if room.decision is not None
+            and room.decision.preset in (Preset.COMFORT, Preset.BOOST)
+        ]
+
+    @callback
+    def update_room(self, room_id: str, changes: dict[str, Any]) -> None:
+        """Write new settings into a room's subentry (this reloads the entry)."""
+        subentry = self.entry.subentries.get(room_id)
+        if subentry is None:
+            raise HomeAssistantError(f"Unknown room {room_id}")
+        data = dict(subentry.data)
+        for key, value in changes.items():
+            if isinstance(value, dict) and isinstance(data.get(key), dict):
+                merged = dict(data[key])
+                merged.update(value)
+                data[key] = merged
+            else:
+                data[key] = value
+        self.hass.config_entries.async_update_subentry(self.entry, subentry, data=data)
+
 
 class RoomController(_Listeners):
     """The brain of one room."""
@@ -444,11 +577,72 @@ class RoomController(_Listeners):
         self.wakeup = parse_time(self.config.get(CONF_WAKEUP))
         self.occupancy_sensors = _as_list(self.config.get(CONF_OCCUPANCY_SENSORS))
         self.window_sensors = _as_list(self.config.get(CONF_WINDOW_SENSORS))
+        self.activity_entities = _as_list(self.config.get(CONF_ACTIVITY_ENTITIES))
+        self.humidity_sensor: str | None = self.config.get(CONF_HUMIDITY_SENSOR) or None
+        self.room_type: str = self.config.get(CONF_ROOM_TYPE) or "other"
+        self.template = ROOM_TEMPLATES.get(self.room_type, ROOM_TEMPLATES["other"])
+
+        # Where comfort times come from: an external schedule entity, the
+        # built-in weekly plan, or (rooms from v0.1 without either) all day.
+        if self.config.get(CONF_SCHEDULE):
+            self.plan_source = PLAN_ENTITY
+        elif CONF_PLAN_WEEKDAYS in self.config or CONF_PLAN_WEEKEND in self.config:
+            self.plan_source = PLAN_FIXED
+        else:
+            self.plan_source = PLAN_ALWAYS
+        days = self.config.get(CONF_PLAN_DAYS) or {}
+        try:
+            self.fixed_week: list[list[Block]] = build_week(
+                self.config.get(CONF_PLAN_WEEKDAYS),
+                self.config.get(CONF_PLAN_WEEKEND),
+                {i: days.get(key) for i, key in enumerate(DAY_KEYS)},
+            )
+        except ValueError:
+            _LOGGER.warning("%s: invalid schedule, using no comfort times", self.name)
+            self.fixed_week = [[] for _ in range(7)]
+        self.preheat_enabled = bool(self.config.get(CONF_PREHEAT, False))
+        self.start_boost_minutes = int(self.config.get(CONF_START_BOOST, 0) or 0)
+        self.comfort_needs_presence = bool(
+            self.config.get(CONF_COMFORT_NEEDS_PRESENCE, True)
+        )
+        self.sleep_earliest = parse_time(
+            self.config.get(CONF_SLEEP_EARLIEST, DEFAULT_SLEEP_EARLIEST)
+        )
+        self.sleep_latest = parse_time(
+            self.config.get(CONF_SLEEP_LATEST, DEFAULT_SLEEP_LATEST)
+        )
 
         stored = house.room_data(self.room_id)
         self.enabled: bool = bool(stored.get("enabled", True))
         self.hold_until: datetime | None = _parse_dt(stored.get("hold_until"))
         self.boost_until: datetime | None = _parse_dt(stored.get("boost_until"))
+        mode = stored.get("learn_mode", LEARN_OFF)
+        self.learn_mode: str = mode if mode in LEARN_MODES else LEARN_OFF
+        self.model = OccupancyModel.from_dict(stored.get("model"))
+        self.sleep_enabled: bool = bool(
+            stored.get("sleep_enabled", self.config.get(CONF_SLEEP_DETECTION, False))
+        )
+        self.preheat_minutes: float = float(
+            stored.get("preheat_minutes", DEFAULT_PREHEAT_MINUTES)
+        )
+        self.bedtimes: list[float | None] = _seven(stored.get("bedtimes"))
+        self.wakeups: list[float | None] = _seven(stored.get("wakeups"))
+
+        self.plan: PlanState | None = None
+        self.learned_today = False
+        self.asleep = False
+        self.humidity: float | None = None
+        self.ventilate = False
+        self.window_drop_until: datetime | None = None
+        self._sleep = SleepDetector()
+        self._asleep_since: datetime | None = None
+        self._temps: deque[tuple[float, float]] = deque(maxlen=30)
+        self._slot_key: tuple[str, int] | None = None
+        self._slot_seen = 0
+        self._slot_occupied = 0
+        self._day_slots: dict[str, int] = {}
+        self._warmup_start: datetime | None = None
+        self._last_preset: Preset | None = None
 
         self.decision: Decision | None = None
         self.occupied: bool | None = None
@@ -468,7 +662,51 @@ class RoomController(_Listeners):
             "enabled": self.enabled,
             "hold_until": self.hold_until.isoformat() if self.hold_until else None,
             "boost_until": self.boost_until.isoformat() if self.boost_until else None,
+            "learn_mode": self.learn_mode,
+            "model": self.model.as_dict(),
+            "sleep_enabled": self.sleep_enabled,
+            "preheat_minutes": round(self.preheat_minutes, 1),
+            "bedtimes": self.bedtimes,
+            "wakeups": self.wakeups,
         }
+
+    # --------------------------------------------------------- properties
+    @property
+    def can_learn(self) -> bool:
+        return bool(self.occupancy_sensors)
+
+    @property
+    def can_detect_sleep(self) -> bool:
+        return bool(self.occupancy_sensors)
+
+    @property
+    def lead(self) -> int:
+        """Pre-heat minutes in use (0 when pre-heating is off)."""
+        return round(self.preheat_minutes) if self.preheat_enabled else 0
+
+    def learned_week(self) -> list[list[Block]]:
+        return [self.model.blocks(day) for day in range(7)]
+
+    def active_week(self) -> list[list[Block]]:
+        """The plan in use: learned days replace fixed ones in auto mode."""
+        if self.learn_mode != LEARN_AUTO or not self.can_learn:
+            return self.fixed_week
+        return [
+            self.model.blocks(day) if self.model.trained(day) else self.fixed_week[day]
+            for day in range(7)
+        ]
+
+    def suggested_temperatures(self) -> dict[str, float]:
+        comfort, eco, sleep, away, boost = self.template["temps"]
+        return {"comfort": comfort, "eco": eco, "sleep": sleep, "away": away, "boost": boost}
+
+    def learned_bedtime(self, day: int) -> str | None:
+        value = self.bedtimes[day]
+        return None if value is None else _hhmm(unshift_night(value))
+
+    def learned_wakeup(self, day: int) -> str | None:
+        value = self.wakeups[day]
+        return None if value is None else _hhmm(round(value))
 
     # ----------------------------------------------------------- lifecycle
     @callback
@@ -481,6 +719,8 @@ class RoomController(_Listeners):
         others = [
             *self.occupancy_sensors,
             *self.window_sensors,
+            *self.activity_entities,
+            *_as_list(self.humidity_sensor),
             *_as_list(self.config.get(CONF_SCHEDULE)),
         ]
         if others:
@@ -595,22 +835,184 @@ class RoomController(_Listeners):
         climate = self.hass.states.get(self.climate)
         return climate is not None and bool(climate.attributes.get("window_open"))
 
-    def _comfort_time(self) -> bool:
-        schedule = self.config.get(CONF_SCHEDULE)
-        if not schedule:
-            return True
+    def _entity_plan(self, now: datetime) -> PlanState:
+        """Plan from an external schedule entity (on = comfort)."""
+        schedule = self.config[CONF_SCHEDULE]
         st = self.hass.states.get(schedule)
-        return st is not None and st.state == STATE_ON
+        on = st is not None and st.state == STATE_ON
+        nxt = _parse_dt(st.attributes.get("next_event")) if st is not None else None
+        preheating = False
+        if not on and nxt is not None and self.lead:
+            preheating = nxt - now <= timedelta(minutes=self.lead)
+        return PlanState(on or preheating, preheating, False, nxt)
+
+    def _compute_plan(self, now: datetime) -> PlanState:
+        if self.plan_source == PLAN_ENTITY:
+            self.learned_today = False
+            return self._entity_plan(now)
+        now_local = dt_util.as_local(now)
+        if self.plan_source == PLAN_ALWAYS and self.learn_mode != LEARN_AUTO:
+            self.learned_today = False
+            return PlanState(True, False, False, None)
+        day = now_local.weekday()
+        self.learned_today = (
+            self.learn_mode == LEARN_AUTO and self.can_learn and self.model.trained(day)
+        )
+        week = self.active_week()
+        if self.plan_source == PLAN_ALWAYS and not self.learned_today:
+            return PlanState(True, False, False, None)
+        return plan_state(week, now_local, self.lead, self.start_boost_minutes)
 
     def _schedule_boundaries(self, now_local: datetime) -> list[datetime | None]:
         boundaries: list[datetime | None] = []
-        schedule = self.config.get(CONF_SCHEDULE)
-        if schedule and (st := self.hass.states.get(schedule)) is not None:
-            boundaries.append(_parse_dt(st.attributes.get("next_event")))
+        if self.plan is not None:
+            boundaries.append(self.plan.next_change)
         if self.bedtime and self.wakeup:
             boundaries.append(next_occurrence(now_local, self.bedtime))
             boundaries.append(next_occurrence(now_local, self.wakeup))
         return boundaries
+
+    def _activity(self) -> bool:
+        return any(
+            (st := self.hass.states.get(e)) is not None and st.state in _ACTIVE_STATES
+            for e in self.activity_entities
+        )
+
+    def _compute_sleep(self, now: datetime, now_local: datetime) -> bool:
+        if not (self.sleep_enabled and self.can_detect_sleep):
+            self._sleep = SleepDetector()
+            self._asleep_since = None
+            return False
+        was = self._sleep.asleep
+        in_window = in_time_window(now_local.time(), self.sleep_earliest, self.sleep_latest)
+        delay = timedelta(minutes=self.config.get(CONF_SLEEP_DELAY, DEFAULT_SLEEP_DELAY))
+        asleep = self._sleep.update(now, bool(self.occupied), self._activity(), in_window, delay)
+        if asleep and not was:
+            self._asleep_since = now
+            if self.learn_mode != LEARN_OFF:
+                # The evening a night belongs to: before noon counts as the
+                # previous day.
+                evening = (now_local - timedelta(hours=12)).weekday()
+                minute = now_local.hour * 60 + now_local.minute
+                self.bedtimes[evening] = round(
+                    ema(self.bedtimes[evening], shift_night(minute), 0.3), 1
+                )
+                self.house.async_save()
+        elif was and not asleep:
+            slept = now - self._asleep_since if self._asleep_since else timedelta()
+            minute = now_local.hour * 60 + now_local.minute
+            if (
+                self.learn_mode != LEARN_OFF
+                and slept >= timedelta(hours=3)
+                and 4 * 60 <= minute <= 12 * 60
+            ):
+                day = now_local.weekday()
+                self.wakeups[day] = round(ema(self.wakeups[day], minute, 0.3), 1)
+                self.house.async_save()
+            self._asleep_since = None
+        return asleep
+
+    def _wake_preheat(self, now_local: datetime) -> bool:
+        if not self.asleep or self.learn_mode == LEARN_OFF:
+            return False
+        wake = self.wakeups[now_local.weekday()]
+        if wake is None:
+            return False
+        minute = now_local.hour * 60 + now_local.minute
+        lead = max(self.lead, 15)
+        return wake - lead <= minute < wake
+
+    def _compute_humidity(self) -> None:
+        self.humidity = None
+        if self.humidity_sensor and (st := self.hass.states.get(self.humidity_sensor)):
+            try:
+                self.humidity = float(st.state)
+            except ValueError:
+                self.humidity = None
+        limit = float(self.config.get(CONF_HUMIDITY_LIMIT, DEFAULT_HUMIDITY_LIMIT))
+        self.ventilate = self.humidity is not None and self.humidity >= limit
+
+    def _current_temperature(self) -> float | None:
+        st = self.hass.states.get(self.climate)
+        if st is None:
+            return None
+        try:
+            return float(st.attributes.get("current_temperature"))
+        except (TypeError, ValueError):
+            return None
+
+    # --------------------------------------------------------------- tick
+    @callback
+    def tick(self, now: datetime) -> None:
+        """Called once a minute by the house: learning and temperature log."""
+        now_local = dt_util.as_local(now)
+        if self.can_learn and self.learn_mode != LEARN_OFF:
+            self._record_occupancy(now, now_local)
+        if self.config.get(CONF_WINDOW_DROP):
+            temp = self._current_temperature()
+            if temp is not None:
+                self._temps.append((now.timestamp(), temp))
+                if (
+                    self.window_drop_until is None
+                    and self.decision is not None
+                    and self.decision.preset not in (None, Preset.OFF)
+                    and temperature_drop(
+                        list(self._temps),
+                        now.timestamp(),
+                        WINDOW_DROP_WINDOW.total_seconds(),
+                        WINDOW_DROP_KELVIN,
+                    )
+                ):
+                    _LOGGER.debug("%s: temperature drop, window open?", self.name)
+                    self.window_drop_until = now + WINDOW_DROP_HOLD
+                    self._temps.clear()
+
+    def _record_occupancy(self, now: datetime, now_local: datetime) -> None:
+        slot = (now_local.hour * 60 + now_local.minute) // 15
+        key = (now_local.date().isoformat(), slot)
+        if self._slot_key is not None and key != self._slot_key and self._slot_seen:
+            date_str, old_slot = self._slot_key
+            day = datetime.fromisoformat(date_str).weekday()
+            self.model.update(day, old_slot, self._slot_occupied / self._slot_seen)
+            seen = self._day_slots.get(date_str, 0) + 1
+            self._day_slots = {date_str: seen}
+            if seen == 48:  # half a day observed: the day counts
+                self.model.count_day(day)
+            self.house.async_save()
+            self._slot_seen = 0
+            self._slot_occupied = 0
+        self._slot_key = key
+        self._slot_seen += 1
+        if self._compute_occupied(now):
+            self._slot_occupied += 1
+
+    def _track_warmup(self, now: datetime, preset: Preset | None) -> None:
+        """Learn how long the room needs from eco to comfort temperature."""
+        warm = preset in (Preset.COMFORT, Preset.BOOST)
+        was_warm = self._last_preset in (Preset.COMFORT, Preset.BOOST)
+        if warm and not was_warm and self._last_preset is not None:
+            self._warmup_start = now
+        elif not warm:
+            self._warmup_start = None
+        self._last_preset = preset
+        if self._warmup_start is None or preset is not Preset.COMFORT:
+            return
+        st = self.hass.states.get(self.climate)
+        current = self._current_temperature()
+        target = st.attributes.get("temperature") if st is not None else None
+        if current is None or target is None:
+            return
+        try:
+            target = float(target)
+        except (TypeError, ValueError):
+            return
+        if current >= target - 0.3:
+            minutes = (now - self._warmup_start).total_seconds() / 60
+            if PREHEAT_MIN <= minutes <= 4 * 60:
+                learned = ema(self.preheat_minutes, minutes, 0.3)
+                self.preheat_minutes = max(PREHEAT_MIN, min(PREHEAT_MAX, learned))
+                self.house.async_save()
+            self._warmup_start = None
 
     # ------------------------------------------------------------- brain
     @callback
@@ -629,6 +1031,12 @@ class RoomController(_Listeners):
 
         self.occupied = self._compute_occupied(now)
         self.window_open = self._compute_window_open()
+        if self.window_drop_until is not None and self.window_drop_until <= now:
+            self.window_drop_until = None
+        self._compute_humidity()
+        self.plan = self._compute_plan(now)
+        self.asleep = self._compute_sleep(now, now_local)
+        sleep_by_detection = self.sleep_enabled and self.can_detect_sleep
 
         inputs = RoomInputs(
             enabled=self.enabled,
@@ -638,15 +1046,28 @@ class RoomController(_Listeners):
             house_state=self.house.state,
             boost_active=self.boost_until is not None,
             hold_active=self.hold_until is not None,
-            in_sleep_window=in_time_window(
-                now_local.time(), self.bedtime, self.wakeup
+            in_sleep_window=(
+                not sleep_by_detection
+                and in_time_window(now_local.time(), self.bedtime, self.wakeup)
             ),
-            comfort_time=self._comfort_time(),
+            comfort_time=self.plan.comfort,
             has_occupancy=bool(self.occupancy_sensors),
             occupied=bool(self.occupied),
+            asleep=self.asleep,
+            wake_preheat=self._wake_preheat(now_local),
+            preheating=self.plan.preheating,
+            start_boost=self.plan.start_boost,
+            learned_plan=self.learned_today,
+            comfort_needs_presence=self.comfort_needs_presence,
+            window_drop=self.window_drop_until is not None,
+            valve_exercise=self.house.valve_exercise_now,
         )
+        old_preset = self.decision.preset if self.decision else None
         self.decision = decide(inputs)
+        self._track_warmup(now, self.decision.preset)
         self._notify()
+        if self.decision.preset != old_preset:
+            self.house.async_notify()
 
         if self.house.started and not self.house.dry_run:
             self.hass.async_create_task(
@@ -760,6 +1181,41 @@ class RoomController(_Listeners):
         self._last_command = None
         self.house.async_save()
         self.evaluate()
+
+    @callback
+    def set_learn_mode(self, mode: str) -> None:
+        if mode not in LEARN_MODES:
+            raise HomeAssistantError(f"Unknown learning mode {mode}")
+        self.learn_mode = mode
+        self._slot_key = None
+        self._slot_seen = 0
+        self._slot_occupied = 0
+        self.house.async_save()
+        self.evaluate()
+
+    @callback
+    def set_sleep_enabled(self, enabled: bool) -> None:
+        self.sleep_enabled = enabled
+        self.house.async_save()
+        self.evaluate()
+
+    @callback
+    def adopt_learned(self) -> None:
+        """Copy the learned plan of every trained weekday into the settings."""
+        days = {
+            key: format_blocks(self.model.blocks(i))
+            for i, key in enumerate(DAY_KEYS)
+            if self.model.trained(i)
+        }
+        if not days:
+            raise HomeAssistantError(
+                f"{self.name}: not enough learning data yet (two weeks per weekday)"
+            )
+        changes: dict[str, Any] = {CONF_PLAN_DAYS: days}
+        if self.plan_source == PLAN_ALWAYS:
+            changes[CONF_PLAN_WEEKDAYS] = ""
+            changes[CONF_PLAN_WEEKEND] = ""
+        self.house.update_room(self.room_id, changes)
 
     @callback
     def set_enabled(self, enabled: bool) -> None:

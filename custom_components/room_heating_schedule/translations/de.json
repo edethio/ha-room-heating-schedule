@@ -18,7 +18,8 @@
           "away_delay": "Abwesend, wenn niemand zu Hause ist seit",
           "outdoor_sensor": "Außentemperatur",
           "summer_threshold": "Heizung aus ab 24-h-Mittel von",
-          "summer_hysteresis": "Heizung wieder an unter Grenze minus"
+          "summer_hysteresis": "Heizung wieder an unter Grenze minus",
+          "valve_exercise": "Ventilschutz im Sommer (wöchentlich)"
         },
         "data_description": {
           "alarm_entity": "Alarmzentrale oder eine beliebige Entität, deren Zustand away/night/home anzeigt.",
@@ -26,7 +27,8 @@
           "alarm_night_states": "Nacht schaltet alle Räume auf ihr Schlaf-Preset.",
           "persons": "Zu Hause, sobald eine davon zu Hause ist.",
           "motion_sensors": "Kürzliche Bewegung zählt auch als „jemand zu Hause“ (Gäste, Personen ohne App).",
-          "outdoor_sensor": "Leer lassen, um ganzjährig zu heizen."
+          "outdoor_sensor": "Leer lassen, um ganzjährig zu heizen.",
+          "valve_exercise": "Außerhalb der Heizperiode öffnet jeder Raum montags um 11:00 Uhr für 5 Minuten das Ventil, damit es nicht festsitzt."
         }
       }
     }
@@ -45,7 +47,8 @@
           "away_delay": "Abwesend, wenn niemand zu Hause ist seit",
           "outdoor_sensor": "Außentemperatur",
           "summer_threshold": "Heizung aus ab 24-h-Mittel von",
-          "summer_hysteresis": "Heizung wieder an unter Grenze minus"
+          "summer_hysteresis": "Heizung wieder an unter Grenze minus",
+          "valve_exercise": "Ventilschutz im Sommer (wöchentlich)"
         },
         "data_description": {
           "alarm_entity": "Alarmzentrale oder eine beliebige Entität, deren Zustand away/night/home anzeigt.",
@@ -53,7 +56,8 @@
           "alarm_night_states": "Nacht schaltet alle Räume auf ihr Schlaf-Preset.",
           "persons": "Zu Hause, sobald eine davon zu Hause ist.",
           "motion_sensors": "Kürzliche Bewegung zählt auch als „jemand zu Hause“ (Gäste, Personen ohne App).",
-          "outdoor_sensor": "Leer lassen, um ganzjährig zu heizen."
+          "outdoor_sensor": "Leer lassen, um ganzjährig zu heizen.",
+          "valve_exercise": "Außerhalb der Heizperiode öffnet jeder Raum montags um 11:00 Uhr für 5 Minuten das Ventil, damit es nicht festsitzt."
         }
       }
     }
@@ -69,66 +73,111 @@
       },
       "error": {
         "sleep_window_incomplete": "Bitte Schlafenszeit und Aufstehzeit beide setzen oder beide leer lassen.",
-        "climate_in_use": "Dieses Thermostat gehört schon zu einem anderen Raum."
+        "climate_in_use": "Dieses Thermostat gehört schon zu einem anderen Raum.",
+        "invalid_plan": "Ein Zeitplan ist nicht lesbar. Schreibe die Zeiten wie „06:00-08:00, 18:30-22:00“."
       },
       "step": {
         "user": {
           "title": "Raum hinzufügen",
           "data": {
             "name": "Raumname",
-            "climate_entity": "Thermostat (Better Thermostat)",
-            "schedule_entity": "Komfort-Zeitplan",
-            "bedtime": "Schlafenszeit",
-            "wakeup": "Aufstehzeit",
-            "occupancy_sensors": "Präsenzsensoren im Raum",
-            "occupancy_timeout": "Raum gilt als leer nach",
-            "window_sensors": "Fensterkontakte",
-            "max_hold": "Manuelle Änderung gilt höchstens",
-            "boost_minutes": "Boost dauert"
+            "room_type": "Raumtyp",
+            "climate_entity": "Thermostat (Better Thermostat)"
           },
           "data_description": {
-            "schedule_entity": "An = Komfortzeit, aus = Eco. Leer lassen für ganztägig Komfort.",
-            "bedtime": "Optional. Zwischen Schlafens- und Aufstehzeit nutzt der Raum sein Schlaf-Preset.",
-            "occupancy_sensors": "Optional. Ohne sie folgt der Raum nur seinem Zeitplan.",
-            "window_sensors": "Optional. Die Fenstererkennung von Better Thermostat wird zusätzlich genutzt.",
-            "max_hold": "Eine manuelle Änderung gilt bis zum nächsten Wechsel im Zeitplan, aber nie länger als das."
-          },
-          "sections": {
-            "presets": {
-              "name": "Preset-Namen am Thermostat",
-              "description": "Nur ändern, wenn dein Thermostat seine Presets anders nennt.",
-              "data": {
-                "preset_comfort": "Komfort",
-                "preset_eco": "Eco",
-                "preset_sleep": "Schlafen",
-                "preset_away": "Abwesend",
-                "preset_boost": "Boost"
-              }
-            }
+            "room_type": "Füllt auf der nächsten Seite passende Zeiten und Einstellungen vor und schlägt Temperaturen für die Presets vor."
           }
         },
         "reconfigure": {
           "title": "Raum ändern",
+          "description": "Wechselst du den Raumtyp, werden dessen Vorgaben neu angeboten; Sensoren bleiben erhalten.",
           "data": {
             "name": "Raumname",
-            "climate_entity": "Thermostat (Better Thermostat)",
-            "schedule_entity": "Komfort-Zeitplan",
-            "bedtime": "Schlafenszeit",
-            "wakeup": "Aufstehzeit",
-            "occupancy_sensors": "Präsenzsensoren im Raum",
-            "occupancy_timeout": "Raum gilt als leer nach",
-            "window_sensors": "Fensterkontakte",
-            "max_hold": "Manuelle Änderung gilt höchstens",
-            "boost_minutes": "Boost dauert"
+            "room_type": "Raumtyp",
+            "climate_entity": "Thermostat (Better Thermostat)"
           },
           "data_description": {
-            "schedule_entity": "An = Komfortzeit, aus = Eco. Leer lassen für ganztägig Komfort.",
-            "bedtime": "Optional. Zwischen Schlafens- und Aufstehzeit nutzt der Raum sein Schlaf-Preset.",
-            "occupancy_sensors": "Optional. Ohne sie folgt der Raum nur seinem Zeitplan.",
-            "window_sensors": "Optional. Die Fenstererkennung von Better Thermostat wird zusätzlich genutzt.",
-            "max_hold": "Eine manuelle Änderung gilt bis zum nächsten Wechsel im Zeitplan, aber nie länger als das."
-          },
+            "room_type": "Füllt auf der nächsten Seite passende Zeiten und Einstellungen vor und schlägt Temperaturen für die Presets vor."
+          }
+        },
+        "details": {
+          "title": "{name}: Zeitplan und Komfort",
+          "description": "Empfohlene Preset-Temperaturen für diesen Raumtyp: Komfort {comfort} °C, Eco {eco} °C, Schlafen {sleep} °C, Abwesend {away} °C, Boost {boost} °C. Stelle sie in Better Thermostat ein. Alles darunter ist für den Raumtyp vorausgefüllt und änderbar.",
           "sections": {
+            "plan": {
+              "name": "Zeitplan",
+              "description": "Komfortzeiten als „06:00-08:00, 18:30-22:00“. Außerhalb davon nutzt der Raum Eco.",
+              "data": {
+                "plan_weekdays": "Montag bis Freitag",
+                "plan_weekend": "Samstag und Sonntag",
+                "preheat": "Vorheizen (lernt die Aufheizzeit)",
+                "start_boost_minutes": "Wärmeschub zu Beginn jeder Komfortzeit",
+                "schedule_entity": "Stattdessen externer Zeitplan (optional)"
+              },
+              "data_description": {
+                "preheat": "Komfort beginnt so früh, dass der Raum zu Beginn der Komfortzeit warm ist.",
+                "start_boost_minutes": "Minuten mit dem Boost-Preset am Anfang (0 = aus). Ideal fürs Bad.",
+                "schedule_entity": "Nur wenn du einen Zeitplan-Helfer weiter nutzen willst. Er ersetzt die Zeiten oben."
+              }
+            },
+            "plan_days": {
+              "name": "Einzelne Tage (überschreiben)",
+              "description": "Optional. Ein ausgefüllter Tag ersetzt die Zeiten von oben.",
+              "data": {
+                "mon": "Montag",
+                "tue": "Dienstag",
+                "wed": "Mittwoch",
+                "thu": "Donnerstag",
+                "fri": "Freitag",
+                "sat": "Samstag",
+                "sun": "Sonntag"
+              }
+            },
+            "presence": {
+              "name": "Anwesenheit und Schlaf",
+              "data": {
+                "occupancy_sensors": "Präsenzsensoren im Raum",
+                "occupancy_timeout": "Raum gilt als leer nach",
+                "comfort_needs_presence": "Komfort nur, wenn jemand im Raum ist",
+                "sleep_detection": "Schlaf automatisch erkennen",
+                "activity_entities": "Aktivität: Licht, TV, … (an = wach)",
+                "sleep_delay": "Schläft nach Ruhe von",
+                "sleep_earliest": "Schlaf möglich ab",
+                "sleep_latest": "Schlaf möglich bis",
+                "bedtime": "Feste Schlafenszeit (ohne Erkennung)",
+                "wakeup": "Feste Aufstehzeit (ohne Erkennung)"
+              },
+              "data_description": {
+                "occupancy_sensors": "Nötig für Lernen und Schlaferkennung. mmWave-Sensoren funktionieren am besten.",
+                "comfort_needs_presence": "Aus für Bad und Schlafzimmer: Die sollen warm sein, bevor du reinkommst.",
+                "sleep_detection": "Schläft = jemand im Raum, keine Aktivität, innerhalb der Schlafzeiten. Ersetzt die feste Schlafenszeit.",
+                "activity_entities": "Solange eines davon an ist (oder spielt), schläft hier niemand."
+              }
+            },
+            "climate_extras": {
+              "name": "Fenster und Luftfeuchte",
+              "data": {
+                "window_sensors": "Fensterkontakte",
+                "window_drop": "Offenes Fenster am Temperatursturz erkennen",
+                "humidity_sensor": "Luftfeuchte-Sensor",
+                "humidity_limit": "Lüften ab"
+              },
+              "data_description": {
+                "window_sensors": "Die Fenstererkennung von Better Thermostat wird zusätzlich genutzt.",
+                "window_drop": "Für Räume ohne Kontakt: Fällt die Temperatur in 10 Min um 0,6 K, geht der Raum 15 Min aus.",
+                "humidity_limit": "Darüber geht ein „Lüften“-Sensor an (Schimmelschutz)."
+              }
+            },
+            "advanced": {
+              "name": "Erweitert",
+              "data": {
+                "max_hold": "Manuelle Änderung gilt höchstens",
+                "boost_minutes": "Boost-Taste dauert"
+              },
+              "data_description": {
+                "max_hold": "Eine manuelle Änderung gilt bis zum nächsten Wechsel im Zeitplan, aber nie länger als das."
+              }
+            },
             "presets": {
               "name": "Preset-Namen am Thermostat",
               "description": "Nur ändern, wenn dein Thermostat seine Presets anders nennt.",
@@ -145,16 +194,105 @@
       }
     }
   },
+  "selector": {
+    "room_type": {
+      "options": {
+        "living": "Wohnzimmer",
+        "kitchen": "Küche",
+        "bathroom": "Bad",
+        "bedroom": "Schlafzimmer",
+        "kids": "Kinderzimmer",
+        "office": "Büro",
+        "hallway": "Flur",
+        "guest": "Gästezimmer",
+        "other": "Sonstiges"
+      }
+    }
+  },
+  "services": {
+    "set_schedule": {
+      "name": "Raum-Zeitplan setzen",
+      "description": "Ändert die Komfortzeiten eines Raums. Leerer Text entfernt die Zeiten.",
+      "fields": {
+        "entity_id": {
+          "name": "Raum-Entität",
+          "description": "Eine beliebige Entität des Raums, z. B. sein Status-Sensor."
+        },
+        "weekdays": {
+          "name": "Montag bis Freitag",
+          "description": "z. B. 06:00-08:00, 16:30-22:30"
+        },
+        "weekend": {
+          "name": "Samstag und Sonntag",
+          "description": "z. B. 07:30-23:00"
+        },
+        "mon": {
+          "name": "Montag",
+          "description": "Überschreibt die Gruppe für diesen Tag."
+        },
+        "tue": {
+          "name": "Dienstag",
+          "description": "Überschreibt die Gruppe für diesen Tag."
+        },
+        "wed": {
+          "name": "Mittwoch",
+          "description": "Überschreibt die Gruppe für diesen Tag."
+        },
+        "thu": {
+          "name": "Donnerstag",
+          "description": "Überschreibt die Gruppe für diesen Tag."
+        },
+        "fri": {
+          "name": "Freitag",
+          "description": "Überschreibt die Gruppe für diesen Tag."
+        },
+        "sat": {
+          "name": "Samstag",
+          "description": "Überschreibt die Gruppe für diesen Tag."
+        },
+        "sun": {
+          "name": "Sonntag",
+          "description": "Überschreibt die Gruppe für diesen Tag."
+        }
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
-      "heating_season": { "name": "Heizperiode" },
-      "manual_hold": { "name": "Manuelle Änderung" },
-      "occupied": { "name": "Belegt" }
+      "heating_season": {
+        "name": "Heizperiode"
+      },
+      "manual_hold": {
+        "name": "Manuelle Änderung"
+      },
+      "occupied": {
+        "name": "Belegt"
+      },
+      "asleep": {
+        "name": "Schläft"
+      },
+      "ventilate": {
+        "name": "Lüften"
+      }
     },
     "button": {
-      "all_back_to_auto": { "name": "Alle Räume zurück auf Automatik" },
-      "back_to_auto": { "name": "Zurück auf Automatik" },
-      "boost": { "name": "Boost" }
+      "all_back_to_auto": {
+        "name": "Alle Räume zurück auf Automatik"
+      },
+      "back_to_auto": {
+        "name": "Zurück auf Automatik"
+      },
+      "boost": {
+        "name": "Boost"
+      },
+      "adopt_learned": {
+        "name": "Gelernten Zeitplan übernehmen"
+      }
+    },
+    "datetime": {
+      "vacation_until": {
+        "name": "Rückkehr aus dem Urlaub"
+      }
     },
     "select": {
       "heating_mode": {
@@ -163,6 +301,14 @@
           "auto": "Automatik",
           "vacation": "Urlaub",
           "off": "Aus"
+        }
+      },
+      "learning": {
+        "name": "Lernmodus",
+        "state": {
+          "off": "Aus",
+          "suggest": "Nur vorschlagen",
+          "auto": "Automatisch"
         }
       }
     },
@@ -175,7 +321,12 @@
           "night": "Nacht"
         }
       },
-      "outdoor_mean": { "name": "Außentemperatur 24-h-Mittel" },
+      "outdoor_mean": {
+        "name": "Außentemperatur 24-h-Mittel"
+      },
+      "heat_demand": {
+        "name": "Wärmebedarf"
+      },
       "desired_preset": {
         "name": "Preset",
         "state": {
@@ -192,7 +343,9 @@
         "state": {
           "disabled": "Automatik aus",
           "window_open": "Fenster offen",
+          "window_drop": "Fenster offen (Temperatursturz)",
           "heating_off": "Heizung aus",
+          "valve_exercise": "Ventilschutz",
           "summer": "Sommer",
           "vacation": "Urlaub",
           "boost": "Boost",
@@ -200,16 +353,36 @@
           "house_away": "Niemand zu Hause",
           "house_night": "Nacht",
           "bedtime": "Schlafenszeit",
+          "asleep": "Schläft",
+          "wake_preheat": "Vorheizen fürs Aufstehen",
+          "start_boost": "Wärmeschub",
+          "preheat": "Vorheizen",
           "comfort_time": "Komfortzeit",
+          "learned_comfort": "Komfort (gelernt)",
           "room_empty": "Raum leer",
           "eco_time": "Eco-Zeit"
         }
       },
-      "auto_resumes": { "name": "Zurück auf Automatik um" }
+      "auto_resumes": {
+        "name": "Zurück auf Automatik um"
+      },
+      "next_change": {
+        "name": "Nächster Wechsel"
+      },
+      "preheat_time": {
+        "name": "Aufheizzeit"
+      }
     },
     "switch": {
-      "dry_run": { "name": "Testmodus" },
-      "automatic": { "name": "Automatik" }
+      "dry_run": {
+        "name": "Testmodus"
+      },
+      "automatic": {
+        "name": "Automatik"
+      },
+      "sleep_detection": {
+        "name": "Schlaferkennung"
+      }
     }
   }
 }

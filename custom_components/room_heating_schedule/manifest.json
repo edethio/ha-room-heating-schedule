@@ -1,8 +1,16 @@
 {
   "domain": "room_heating_schedule",
   "name": "Room Heating Schedule",
-  "after_dependencies": ["alarm_control_panel", "person", "schedule"],
-  "codeowners": ["@edethio"],
+  "after_dependencies": [
+    "alarm_control_panel",
+    "frontend",
+    "http",
+    "person",
+    "schedule"
+  ],
+  "codeowners": [
+    "@edethio"
+  ],
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/edethio/ha-room-heating-schedule",
@@ -10,5 +18,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/edethio/ha-room-heating-schedule/issues",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

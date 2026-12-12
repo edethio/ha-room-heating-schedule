@@ -7,8 +7,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import RoomHeatingConfigEntry
-from .controller import HouseController
-from .entity import HouseEntity
+from .const import LEARN_MODES
+from .controller import HouseController, RoomController
+from .entity import HouseEntity, RoomEntity
 from .logic import HeatingMode
 
 
@@ -17,7 +18,11 @@ async def async_setup_entry(
     entry: RoomHeatingConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([HeatingModeSelect(entry.runtime_data)])
+    house = entry.runtime_data
+    async_add_entities([HeatingModeSelect(house)])
+    for room in house.rooms.values():
+        if room.can_learn:
+            async_add_entities([LearningSelect(room)], config_subentry_id=room.room_id)
 
 
 class HeatingModeSelect(HouseEntity, SelectEntity):
@@ -34,3 +39,20 @@ class HeatingModeSelect(HouseEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         self.house.set_heating_mode(HeatingMode(option))
+
+
+class LearningSelect(RoomEntity, SelectEntity):
+    """Learning from the presence sensor: off, suggest only, or automatic."""
+
+    _attr_options = list(LEARN_MODES)
+    _attr_icon = "mdi:school-outline"
+
+    def __init__(self, room: RoomController) -> None:
+        super().__init__(room, "learning")
+
+    @property
+    def current_option(self) -> str:
+        return self.room.learn_mode
+
+    async def async_select_option(self, option: str) -> None:
+        self.room.set_learn_mode(option)

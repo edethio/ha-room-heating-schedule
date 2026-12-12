@@ -17,17 +17,23 @@ from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TimeSelector,
 )
 
 from .const import (
+    CONF_ACTIVITY_ENTITIES,
+    CONF_ADVANCED,
     CONF_ALARM_AWAY_STATES,
     CONF_ALARM_ENTITY,
     CONF_ALARM_NIGHT_STATES,
@@ -35,6 +41,10 @@ from .const import (
     CONF_BEDTIME,
     CONF_BOOST_MINUTES,
     CONF_CLIMATE,
+    CONF_CLIMATE_SECTION,
+    CONF_COMFORT_NEEDS_PRESENCE,
+    CONF_HUMIDITY_LIMIT,
+    CONF_HUMIDITY_SENSOR,
     CONF_MAX_HOLD,
     CONF_MOTION_SENSORS,
     CONF_MOTION_WINDOW,
@@ -42,30 +52,52 @@ from .const import (
     CONF_OCCUPANCY_TIMEOUT,
     CONF_OUTDOOR_SENSOR,
     CONF_PERSONS,
+    CONF_PLAN,
+    CONF_PLAN_DAYS,
+    CONF_PLAN_WEEKDAYS,
+    CONF_PLAN_WEEKEND,
+    CONF_PREHEAT,
+    CONF_PRESENCE,
     CONF_PRESET_AWAY,
     CONF_PRESET_BOOST,
     CONF_PRESET_COMFORT,
     CONF_PRESET_ECO,
     CONF_PRESET_SLEEP,
     CONF_PRESETS,
+    CONF_ROOM_TYPE,
     CONF_SCHEDULE,
+    CONF_SLEEP_DELAY,
+    CONF_SLEEP_DETECTION,
+    CONF_SLEEP_EARLIEST,
+    CONF_SLEEP_LATEST,
+    CONF_START_BOOST,
     CONF_SUMMER_HYSTERESIS,
     CONF_SUMMER_THRESHOLD,
+    CONF_VALVE_EXERCISE,
     CONF_WAKEUP,
+    CONF_WINDOW_DROP,
     CONF_WINDOW_SENSORS,
+    DAY_KEYS,
     DEFAULT_ALARM_AWAY_STATES,
     DEFAULT_ALARM_NIGHT_STATES,
     DEFAULT_AWAY_DELAY,
     DEFAULT_BOOST_MINUTES,
+    DEFAULT_HUMIDITY_LIMIT,
     DEFAULT_MAX_HOLD,
     DEFAULT_MOTION_WINDOW,
     DEFAULT_OCCUPANCY_TIMEOUT,
     DEFAULT_PRESETS,
+    DEFAULT_SLEEP_DELAY,
+    DEFAULT_SLEEP_EARLIEST,
+    DEFAULT_SLEEP_LATEST,
     DEFAULT_SUMMER_HYSTERESIS,
     DEFAULT_SUMMER_THRESHOLD,
     DOMAIN,
+    ROOM_TEMPLATES,
+    ROOM_TYPES,
     SUBENTRY_ROOM,
 )
+from .plan import parse_blocks
 
 DEFAULT_TITLE = "Heizung"
 
@@ -119,56 +151,225 @@ def _house_schema() -> vol.Schema:
             vol.Optional(
                 CONF_SUMMER_HYSTERESIS, default=DEFAULT_SUMMER_HYSTERESIS
             ): _number(0, 5, 0.5, "K"),
+            vol.Optional(CONF_VALVE_EXERCISE, default=False): BooleanSelector(),
         }
     )
 
 
-def _room_schema() -> vol.Schema:
+# Which section each room field lives in. Everything is stored flat in the
+# subentry, except the preset names and the per-day plan (nested dicts).
+_SECTION_FIELDS: dict[str, tuple[str, ...]] = {
+    CONF_PLAN: (
+        CONF_PLAN_WEEKDAYS,
+        CONF_PLAN_WEEKEND,
+        CONF_PREHEAT,
+        CONF_START_BOOST,
+        CONF_SCHEDULE,
+    ),
+    CONF_PRESENCE: (
+        CONF_OCCUPANCY_SENSORS,
+        CONF_OCCUPANCY_TIMEOUT,
+        CONF_COMFORT_NEEDS_PRESENCE,
+        CONF_SLEEP_DETECTION,
+        CONF_ACTIVITY_ENTITIES,
+        CONF_SLEEP_DELAY,
+        CONF_SLEEP_EARLIEST,
+        CONF_SLEEP_LATEST,
+        CONF_BEDTIME,
+        CONF_WAKEUP,
+    ),
+    CONF_CLIMATE_SECTION: (
+        CONF_WINDOW_SENSORS,
+        CONF_WINDOW_DROP,
+        CONF_HUMIDITY_SENSOR,
+        CONF_HUMIDITY_LIMIT,
+    ),
+    CONF_ADVANCED: (CONF_MAX_HOLD, CONF_BOOST_MINUTES),
+}
+_PRESET_KEYS = (
+    CONF_PRESET_COMFORT,
+    CONF_PRESET_ECO,
+    CONF_PRESET_SLEEP,
+    CONF_PRESET_AWAY,
+    CONF_PRESET_BOOST,
+)
+_PLAN_TEXT_FIELDS = (CONF_PLAN_WEEKDAYS, CONF_PLAN_WEEKEND)
+
+
+def _basics_schema() -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_NAME): TextSelector(),
+            vol.Required(CONF_ROOM_TYPE, default="living"): SelectSelector(
+                SelectSelectorConfig(
+                    options=ROOM_TYPES,
+                    translation_key="room_type",
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            ),
             vol.Required(CONF_CLIMATE): EntitySelector(
                 EntitySelectorConfig(domain="climate")
             ),
-            vol.Optional(CONF_SCHEDULE): EntitySelector(
-                EntitySelectorConfig(
-                    domain=["schedule", "input_boolean", "binary_sensor"]
-                )
-            ),
-            vol.Optional(CONF_BEDTIME): TimeSelector(),
-            vol.Optional(CONF_WAKEUP): TimeSelector(),
-            vol.Optional(CONF_OCCUPANCY_SENSORS): EntitySelector(
-                EntitySelectorConfig(domain="binary_sensor", multiple=True)
-            ),
+        }
+    )
+
+
+def template_values(room_type: str) -> dict[str, Any]:
+    """Default room settings for a room type."""
+    tpl = ROOM_TEMPLATES.get(room_type, ROOM_TEMPLATES["other"])
+    return {
+        CONF_PLAN_WEEKDAYS: tpl[CONF_PLAN_WEEKDAYS],
+        CONF_PLAN_WEEKEND: tpl[CONF_PLAN_WEEKEND],
+        CONF_PREHEAT: tpl[CONF_PREHEAT],
+        CONF_START_BOOST: tpl[CONF_START_BOOST],
+        CONF_COMFORT_NEEDS_PRESENCE: tpl[CONF_COMFORT_NEEDS_PRESENCE],
+        CONF_SLEEP_DETECTION: tpl[CONF_SLEEP_DETECTION],
+        CONF_HUMIDITY_LIMIT: tpl.get(CONF_HUMIDITY_LIMIT, DEFAULT_HUMIDITY_LIMIT),
+        CONF_OCCUPANCY_TIMEOUT: DEFAULT_OCCUPANCY_TIMEOUT,
+        CONF_SLEEP_DELAY: DEFAULT_SLEEP_DELAY,
+        CONF_SLEEP_EARLIEST: DEFAULT_SLEEP_EARLIEST,
+        CONF_SLEEP_LATEST: DEFAULT_SLEEP_LATEST,
+        CONF_WINDOW_DROP: False,
+        CONF_MAX_HOLD: DEFAULT_MAX_HOLD,
+        CONF_BOOST_MINUTES: DEFAULT_BOOST_MINUTES,
+        CONF_PRESETS: dict(DEFAULT_PRESETS),
+        CONF_PLAN_DAYS: {},
+    }
+
+
+def _opt(key: str, values: dict[str, Any]) -> vol.Optional:
+    """Optional field pre-filled with the current value (and clearable)."""
+    value = values.get(key)
+    if value is None or value == [] or value == "":
+        return vol.Optional(key)
+    return vol.Optional(key, description={"suggested_value": value})
+
+
+def _details_schema(v: dict[str, Any]) -> vol.Schema:
+    binary = EntitySelector(EntitySelectorConfig(domain="binary_sensor", multiple=True))
+    plan = vol.Schema(
+        {
+            _opt(CONF_PLAN_WEEKDAYS, v): TextSelector(),
+            _opt(CONF_PLAN_WEEKEND, v): TextSelector(),
+            vol.Optional(CONF_PREHEAT, default=bool(v.get(CONF_PREHEAT))): BooleanSelector(),
             vol.Optional(
-                CONF_OCCUPANCY_TIMEOUT, default=DEFAULT_OCCUPANCY_TIMEOUT
-            ): _number(5, 240, 5, "min"),
-            vol.Optional(CONF_WINDOW_SENSORS): EntitySelector(
-                EntitySelectorConfig(domain="binary_sensor", multiple=True)
-            ),
-            vol.Optional(CONF_MAX_HOLD, default=DEFAULT_MAX_HOLD): _number(
-                0.5, 12, 0.5, "h"
-            ),
-            vol.Optional(CONF_BOOST_MINUTES, default=DEFAULT_BOOST_MINUTES): _number(
-                5, 180, 5, "min"
-            ),
-            vol.Required(CONF_PRESETS): section(
-                vol.Schema(
-                    {
-                        vol.Required(key, default=DEFAULT_PRESETS[key]): TextSelector()
-                        for key in (
-                            CONF_PRESET_COMFORT,
-                            CONF_PRESET_ECO,
-                            CONF_PRESET_SLEEP,
-                            CONF_PRESET_AWAY,
-                            CONF_PRESET_BOOST,
-                        )
-                    }
-                ),
-                {"collapsed": True},
+                CONF_START_BOOST, default=int(v.get(CONF_START_BOOST) or 0)
+            ): _number(0, 60, 5, "min"),
+            _opt(CONF_SCHEDULE, v): EntitySelector(
+                EntitySelectorConfig(domain=["schedule", "input_boolean", "binary_sensor"])
             ),
         }
     )
+    days_values = v.get(CONF_PLAN_DAYS) or {}
+    days = vol.Schema({_opt(key, days_values): TextSelector() for key in DAY_KEYS})
+    presence = vol.Schema(
+        {
+            _opt(CONF_OCCUPANCY_SENSORS, v): binary,
+            vol.Optional(
+                CONF_OCCUPANCY_TIMEOUT,
+                default=v.get(CONF_OCCUPANCY_TIMEOUT, DEFAULT_OCCUPANCY_TIMEOUT),
+            ): _number(5, 240, 5, "min"),
+            vol.Optional(
+                CONF_COMFORT_NEEDS_PRESENCE,
+                default=bool(v.get(CONF_COMFORT_NEEDS_PRESENCE, True)),
+            ): BooleanSelector(),
+            vol.Optional(
+                CONF_SLEEP_DETECTION, default=bool(v.get(CONF_SLEEP_DETECTION))
+            ): BooleanSelector(),
+            _opt(CONF_ACTIVITY_ENTITIES, v): EntitySelector(
+                EntitySelectorConfig(
+                    domain=["light", "media_player", "switch", "binary_sensor", "fan"],
+                    multiple=True,
+                )
+            ),
+            vol.Optional(
+                CONF_SLEEP_DELAY, default=v.get(CONF_SLEEP_DELAY, DEFAULT_SLEEP_DELAY)
+            ): _number(5, 90, 5, "min"),
+            vol.Optional(
+                CONF_SLEEP_EARLIEST, default=v.get(CONF_SLEEP_EARLIEST, DEFAULT_SLEEP_EARLIEST)
+            ): TimeSelector(),
+            vol.Optional(
+                CONF_SLEEP_LATEST, default=v.get(CONF_SLEEP_LATEST, DEFAULT_SLEEP_LATEST)
+            ): TimeSelector(),
+            _opt(CONF_BEDTIME, v): TimeSelector(),
+            _opt(CONF_WAKEUP, v): TimeSelector(),
+        }
+    )
+    extras = vol.Schema(
+        {
+            _opt(CONF_WINDOW_SENSORS, v): binary,
+            vol.Optional(CONF_WINDOW_DROP, default=bool(v.get(CONF_WINDOW_DROP))): (
+                BooleanSelector()
+            ),
+            _opt(CONF_HUMIDITY_SENSOR, v): EntitySelector(
+                EntitySelectorConfig(domain="sensor", device_class="humidity")
+            ),
+            vol.Optional(
+                CONF_HUMIDITY_LIMIT,
+                default=v.get(CONF_HUMIDITY_LIMIT, DEFAULT_HUMIDITY_LIMIT),
+            ): _number(40, 90, 1, "%"),
+        }
+    )
+    advanced = vol.Schema(
+        {
+            vol.Optional(CONF_MAX_HOLD, default=v.get(CONF_MAX_HOLD, DEFAULT_MAX_HOLD)): (
+                _number(0.5, 12, 0.5, "h")
+            ),
+            vol.Optional(
+                CONF_BOOST_MINUTES, default=v.get(CONF_BOOST_MINUTES, DEFAULT_BOOST_MINUTES)
+            ): _number(5, 180, 5, "min"),
+        }
+    )
+    names = v.get(CONF_PRESETS) or {}
+    presets = vol.Schema(
+        {
+            vol.Required(key, default=names.get(key) or DEFAULT_PRESETS[key]): TextSelector()
+            for key in _PRESET_KEYS
+        }
+    )
+    return vol.Schema(
+        {
+            vol.Required(CONF_PLAN): section(plan, {"collapsed": False}),
+            vol.Required(CONF_PLAN_DAYS): section(days, {"collapsed": True}),
+            vol.Required(CONF_PRESENCE): section(presence, {"collapsed": False}),
+            vol.Required(CONF_CLIMATE_SECTION): section(extras, {"collapsed": True}),
+            vol.Required(CONF_ADVANCED): section(advanced, {"collapsed": True}),
+            vol.Required(CONF_PRESETS): section(presets, {"collapsed": True}),
+        }
+    )
+
+
+def _flatten(user_input: dict[str, Any]) -> dict[str, Any]:
+    """Turn the sectioned form result into the flat stored room settings."""
+    data: dict[str, Any] = {}
+    for sec, fields in _SECTION_FIELDS.items():
+        values = user_input.get(sec) or {}
+        for key in fields:
+            if key in values and values[key] not in (None, "", []):
+                data[key] = values[key]
+    for key in _PLAN_TEXT_FIELDS:
+        data[key] = ((user_input.get(CONF_PLAN) or {}).get(key) or "").strip()
+    days = user_input.get(CONF_PLAN_DAYS) or {}
+    data[CONF_PLAN_DAYS] = {k: str(days[k]).strip() for k in DAY_KEYS if days.get(k)}
+    data[CONF_PRESETS] = dict(user_input.get(CONF_PRESETS) or DEFAULT_PRESETS)
+    return data
+
+
+def _validate_plan(data: dict[str, Any]) -> bool:
+    try:
+        for key in _PLAN_TEXT_FIELDS:
+            parse_blocks(data.get(key))
+        for text in (data.get(CONF_PLAN_DAYS) or {}).values():
+            parse_blocks(text)
+    except ValueError:
+        return False
+    return True
+
+
+def _temps_placeholders(room_type: str) -> dict[str, str]:
+    tpl = ROOM_TEMPLATES.get(room_type, ROOM_TEMPLATES["other"])
+    keys = ("comfort", "eco", "sleep", "away", "boost")
+    return {k: f"{t:g}" for k, t in zip(keys, tpl["temps"], strict=True)}
 
 
 class RoomHeatingConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -219,22 +420,27 @@ class HouseOptionsFlow(OptionsFlow):
 
 
 class RoomSubentryFlow(ConfigSubentryFlow):
-    """Add or change a room."""
+    """Add or change a room in two steps: basics, then details."""
+
+    def __init__(self) -> None:
+        self._basics: dict[str, Any] = {}
+        self._values: dict[str, Any] = {}
+        self._subentry_id: str | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            errors = self._validate(user_input, own_id=None)
+            errors = self._validate_basics(user_input, own_id=None)
             if not errors:
-                data = dict(user_input)
-                title = data.pop(CONF_NAME)
-                return self.async_create_entry(title=title, data=data)
+                self._basics = dict(user_input)
+                self._values = template_values(user_input[CONF_ROOM_TYPE])
+                return await self.async_step_details()
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(
-                _room_schema(), user_input or {}
+                _basics_schema(), user_input or {}
             ),
             errors=errors,
         )
@@ -243,28 +449,84 @@ class RoomSubentryFlow(ConfigSubentryFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
         subentry = self._get_reconfigure_subentry()
+        self._subentry_id = subentry.subentry_id
+        current = dict(subentry.data)
         errors: dict[str, str] = {}
         if user_input is not None:
-            errors = self._validate(user_input, own_id=subentry.subentry_id)
+            errors = self._validate_basics(user_input, own_id=subentry.subentry_id)
             if not errors:
-                data = dict(user_input)
-                title = data.pop(CONF_NAME)
-                return self.async_update_and_abort(
-                    self._get_entry(), subentry, title=title, data=data
-                )
-        current = {CONF_NAME: subentry.title, **subentry.data}
+                self._basics = dict(user_input)
+                old_type = current.get(CONF_ROOM_TYPE)
+                if old_type and old_type == user_input[CONF_ROOM_TYPE]:
+                    self._values = {**template_values(old_type), **current}
+                else:
+                    # New room type: offer its defaults, keep the sensors.
+                    keep = {
+                        k: current[k]
+                        for k in (
+                            CONF_OCCUPANCY_SENSORS,
+                            CONF_WINDOW_SENSORS,
+                            CONF_ACTIVITY_ENTITIES,
+                            CONF_HUMIDITY_SENSOR,
+                            CONF_SCHEDULE,
+                            CONF_BEDTIME,
+                            CONF_WAKEUP,
+                            CONF_PRESETS,
+                        )
+                        if k in current
+                    }
+                    self._values = {**template_values(user_input[CONF_ROOM_TYPE]), **keep}
+                return await self.async_step_details()
+        shown = {
+            CONF_NAME: subentry.title,
+            CONF_ROOM_TYPE: current.get(CONF_ROOM_TYPE, "other"),
+            CONF_CLIMATE: current.get(CONF_CLIMATE),
+        }
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                _room_schema(), user_input or current
+                _basics_schema(), user_input or shown
             ),
             errors=errors,
         )
 
-    def _validate(self, user_input: dict[str, Any], own_id: str | None) -> dict[str, str]:
+    async def async_step_details(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
         errors: dict[str, str] = {}
-        if bool(user_input.get(CONF_BEDTIME)) != bool(user_input.get(CONF_WAKEUP)):
-            errors["base"] = "sleep_window_incomplete"
+        if user_input is not None:
+            data = _flatten(user_input)
+            if bool(data.get(CONF_BEDTIME)) != bool(data.get(CONF_WAKEUP)):
+                errors["base"] = "sleep_window_incomplete"
+            elif not _validate_plan(data):
+                errors["base"] = "invalid_plan"
+            else:
+                data[CONF_ROOM_TYPE] = self._basics[CONF_ROOM_TYPE]
+                data[CONF_CLIMATE] = self._basics[CONF_CLIMATE]
+                title = self._basics[CONF_NAME]
+                if self._subentry_id is not None:
+                    return self.async_update_and_abort(
+                        self._get_entry(),
+                        self._get_reconfigure_subentry(),
+                        title=title,
+                        data=data,
+                    )
+                return self.async_create_entry(title=title, data=data)
+            self._values = {**self._values, **data}
+        return self.async_show_form(
+            step_id="details",
+            data_schema=_details_schema(self._values),
+            errors=errors,
+            description_placeholders={
+                "name": self._basics.get(CONF_NAME, ""),
+                **_temps_placeholders(self._basics.get(CONF_ROOM_TYPE, "other")),
+            },
+        )
+
+    def _validate_basics(
+        self, user_input: dict[str, Any], own_id: str | None
+    ) -> dict[str, str]:
+        errors: dict[str, str] = {}
         climate = user_input.get(CONF_CLIMATE)
         for other in self._get_entry().subentries.values():
             if (
