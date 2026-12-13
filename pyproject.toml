@@ -9,3 +9,7 @@ line-length = 100
 
 [tool.ruff.lint]
 ignore = ["RUF012", "SIM102", "SIM103"]
+
+[tool.ruff.lint.per-file-ignores]
+# Pure logic tests use naive datetimes on purpose.
+"tests/*" = ["DTZ001"]

@@ -1,32 +1,34 @@
 {
   "config": {
     "abort": {
-      "already_configured": "The heating is already set up. Add rooms from the integration page."
+      "already_configured": "The heating is already set up. Add rooms on the integration page."
     },
     "step": {
       "user": {
-        "title": "Set up the heating",
-        "description": "House-wide inputs. Every field except the name is optional; add rooms afterwards with \"Add room\".",
+        "title": "Set up heating",
+        "description": "House-wide inputs. Everything except the name is optional; add rooms afterwards with \"Add room\".",
         "data": {
           "name": "Name",
-          "alarm_entity": "Alarm system",
+          "alarm_entity": "Alarm panel",
           "alarm_away_states": "Alarm states meaning \"nobody home\"",
           "alarm_night_states": "Alarm states meaning \"night\"",
           "persons": "People",
           "motion_sensors": "Motion sensors (someone is home)",
           "motion_window": "Motion counts as \"home\" for",
-          "away_delay": "Away after nobody is home for",
+          "away_delay": "Away when nobody has been home for",
           "outdoor_sensor": "Outdoor temperature",
-          "summer_threshold": "Heating off when the 24 h mean reaches",
-          "summer_hysteresis": "Heating back on below threshold minus"
+          "summer_threshold": "Heating off from a 24 h mean of",
+          "summer_hysteresis": "Heating back on below threshold minus",
+          "valve_exercise": "Exercise valves weekly in summer"
         },
         "data_description": {
-          "alarm_entity": "Alarm panel, or any entity whose state says away/night/home.",
-          "alarm_away_states": "Compared without case, e.g. armed_away or away.",
-          "alarm_night_states": "Night switches every room to its sleep preset.",
-          "persons": "Home when any of them is home.",
-          "motion_sensors": "Recent motion also counts as someone at home (guests, people without the app).",
-          "outdoor_sensor": "Leave empty to heat all year round."
+          "alarm_entity": "Alarm panel or any entity whose state says away/night/home.",
+          "alarm_away_states": "Case does not matter, e.g. armed_away or away.",
+          "alarm_night_states": "Night puts every room on its sleep preset.",
+          "persons": "Home as soon as one of them is home.",
+          "motion_sensors": "Recent motion also counts as \"someone home\" (guests, people without the app).",
+          "outdoor_sensor": "Leave empty to heat all year.",
+          "valve_exercise": "Outside the heating season every room opens its valve for 5 minutes on Monday at 11:00, so valves do not seize."
         }
       }
     }
@@ -36,24 +38,26 @@
       "init": {
         "title": "House settings",
         "data": {
-          "alarm_entity": "Alarm system",
+          "alarm_entity": "Alarm panel",
           "alarm_away_states": "Alarm states meaning \"nobody home\"",
           "alarm_night_states": "Alarm states meaning \"night\"",
           "persons": "People",
           "motion_sensors": "Motion sensors (someone is home)",
           "motion_window": "Motion counts as \"home\" for",
-          "away_delay": "Away after nobody is home for",
+          "away_delay": "Away when nobody has been home for",
           "outdoor_sensor": "Outdoor temperature",
-          "summer_threshold": "Heating off when the 24 h mean reaches",
-          "summer_hysteresis": "Heating back on below threshold minus"
+          "summer_threshold": "Heating off from a 24 h mean of",
+          "summer_hysteresis": "Heating back on below threshold minus",
+          "valve_exercise": "Exercise valves weekly in summer"
         },
         "data_description": {
-          "alarm_entity": "Alarm panel, or any entity whose state says away/night/home.",
-          "alarm_away_states": "Compared without case, e.g. armed_away or away.",
-          "alarm_night_states": "Night switches every room to its sleep preset.",
-          "persons": "Home when any of them is home.",
-          "motion_sensors": "Recent motion also counts as someone at home (guests, people without the app).",
-          "outdoor_sensor": "Leave empty to heat all year round."
+          "alarm_entity": "Alarm panel or any entity whose state says away/night/home.",
+          "alarm_away_states": "Case does not matter, e.g. armed_away or away.",
+          "alarm_night_states": "Night puts every room on its sleep preset.",
+          "persons": "Home as soon as one of them is home.",
+          "motion_sensors": "Recent motion also counts as \"someone home\" (guests, people without the app).",
+          "outdoor_sensor": "Leave empty to heat all year.",
+          "valve_exercise": "Outside the heating season every room opens its valve for 5 minutes on Monday at 11:00, so valves do not seize."
         }
       }
     }
@@ -68,70 +72,115 @@
         "reconfigure_successful": "Room updated."
       },
       "error": {
-        "sleep_window_incomplete": "Set both bedtime and wake-up time, or neither.",
-        "climate_in_use": "This thermostat already belongs to another room."
+        "sleep_window_incomplete": "Set both bedtime and wake-up time, or leave both empty.",
+        "climate_in_use": "This thermostat already belongs to another room.",
+        "invalid_plan": "A schedule could not be read. Write times like \"06:00-08:00, 18:30-22:00\"."
       },
       "step": {
         "user": {
           "title": "Add room",
           "data": {
             "name": "Room name",
-            "climate_entity": "Thermostat (Better Thermostat)",
-            "schedule_entity": "Comfort schedule",
-            "bedtime": "Bedtime",
-            "wakeup": "Wake-up time",
-            "occupancy_sensors": "Presence sensors in the room",
-            "occupancy_timeout": "Room counts as empty after",
-            "window_sensors": "Window contacts",
-            "max_hold": "Manual change lasts at most",
-            "boost_minutes": "Boost lasts"
+            "room_type": "Room type",
+            "climate_entity": "Thermostat (Better Thermostat)"
           },
           "data_description": {
-            "schedule_entity": "On = comfort time, off = eco. Leave empty for comfort all day.",
-            "bedtime": "Optional. Between bedtime and wake-up the room uses its sleep preset.",
-            "occupancy_sensors": "Optional. Without them the room follows its schedule only.",
-            "window_sensors": "Optional. Better Thermostat's own window detection is used as well.",
-            "max_hold": "A manual change holds until the next schedule switch, but never longer than this."
-          },
-          "sections": {
-            "presets": {
-              "name": "Preset names on the thermostat",
-              "description": "Only change these if your thermostat calls its presets differently.",
-              "data": {
-                "preset_comfort": "Comfort",
-                "preset_eco": "Eco",
-                "preset_sleep": "Sleep",
-                "preset_away": "Away",
-                "preset_boost": "Boost"
-              }
-            }
+            "room_type": "Fills in a fitting schedule and settings on the next page, and suggests temperatures for the presets."
           }
         },
         "reconfigure": {
           "title": "Change room",
+          "description": "Changing the room type offers that type's defaults again; sensors are kept.",
           "data": {
             "name": "Room name",
-            "climate_entity": "Thermostat (Better Thermostat)",
-            "schedule_entity": "Comfort schedule",
-            "bedtime": "Bedtime",
-            "wakeup": "Wake-up time",
-            "occupancy_sensors": "Presence sensors in the room",
-            "occupancy_timeout": "Room counts as empty after",
-            "window_sensors": "Window contacts",
-            "max_hold": "Manual change lasts at most",
-            "boost_minutes": "Boost lasts"
+            "room_type": "Room type",
+            "climate_entity": "Thermostat (Better Thermostat)"
           },
           "data_description": {
-            "schedule_entity": "On = comfort time, off = eco. Leave empty for comfort all day.",
-            "bedtime": "Optional. Between bedtime and wake-up the room uses its sleep preset.",
-            "occupancy_sensors": "Optional. Without them the room follows its schedule only.",
-            "window_sensors": "Optional. Better Thermostat's own window detection is used as well.",
-            "max_hold": "A manual change holds until the next schedule switch, but never longer than this."
-          },
+            "room_type": "Fills in a fitting schedule and settings on the next page, and suggests temperatures for the presets."
+          }
+        },
+        "details": {
+          "title": "{name}: schedule and comfort",
+          "description": "Suggested preset temperatures for this room type: comfort {comfort} °C, eco {eco} °C, sleep {sleep} °C, away {away} °C, boost {boost} °C. Set them in Better Thermostat; everything below is pre-filled for the room type and can be changed.",
           "sections": {
+            "plan": {
+              "name": "Schedule",
+              "description": "Comfort times as \"06:00-08:00, 18:30-22:00\". Outside them the room uses eco.",
+              "data": {
+                "plan_weekdays": "Monday to Friday",
+                "plan_weekend": "Saturday and Sunday",
+                "preheat": "Pre-heat (learns the warm-up time)",
+                "start_boost_minutes": "Warm-up boost at the start of each comfort time",
+                "schedule_entity": "External schedule instead (optional)"
+              },
+              "data_description": {
+                "preheat": "Comfort starts early enough that the room is warm when the comfort time begins.",
+                "start_boost_minutes": "Minutes with the boost preset at the start (0 = off). Great for bathrooms.",
+                "schedule_entity": "Only if you want to keep using a schedule helper. It replaces the times above."
+              }
+            },
+            "plan_days": {
+              "name": "Single days (override)",
+              "description": "Optional. A filled-in day replaces the weekday/weekend times above.",
+              "data": {
+                "mon": "Monday",
+                "tue": "Tuesday",
+                "wed": "Wednesday",
+                "thu": "Thursday",
+                "fri": "Friday",
+                "sat": "Saturday",
+                "sun": "Sunday"
+              }
+            },
+            "presence": {
+              "name": "Presence and sleep",
+              "data": {
+                "occupancy_sensors": "Presence sensors in the room",
+                "occupancy_timeout": "Room counts as empty after",
+                "comfort_needs_presence": "Comfort only while someone is in the room",
+                "sleep_detection": "Detect sleep automatically",
+                "activity_entities": "Activity: lights, TV, … (on = awake)",
+                "sleep_delay": "Asleep after quiet for",
+                "sleep_earliest": "Sleep possible from",
+                "sleep_latest": "Sleep possible until",
+                "bedtime": "Fixed bedtime (without detection)",
+                "wakeup": "Fixed wake-up time (without detection)"
+              },
+              "data_description": {
+                "occupancy_sensors": "Needed for learning and sleep detection. mmWave sensors work best.",
+                "comfort_needs_presence": "Off for bathroom and bedroom: they should be warm before you come in.",
+                "sleep_detection": "Asleep = someone in the room, no activity, within the sleep hours. Replaces the fixed bedtime.",
+                "activity_entities": "While any of these is on (or playing), nobody sleeps here."
+              }
+            },
+            "climate_extras": {
+              "name": "Window and humidity",
+              "data": {
+                "window_sensors": "Window contacts",
+                "window_drop": "Detect open windows by a temperature drop",
+                "humidity_sensor": "Humidity sensor",
+                "humidity_limit": "Ventilate from"
+              },
+              "data_description": {
+                "window_sensors": "Better Thermostat's own window detection is used as well.",
+                "window_drop": "For rooms without contacts: a drop of 0.6 K within 10 min switches the room off for 15 min.",
+                "humidity_limit": "Above this a \"ventilate\" sensor turns on (mould protection)."
+              }
+            },
+            "advanced": {
+              "name": "Advanced",
+              "data": {
+                "max_hold": "A manual change lasts at most",
+                "boost_minutes": "Boost button lasts"
+              },
+              "data_description": {
+                "max_hold": "A manual change lasts until the next schedule change, but never longer than this."
+              }
+            },
             "presets": {
               "name": "Preset names on the thermostat",
-              "description": "Only change these if your thermostat calls its presets differently.",
+              "description": "Only change if your thermostat names its presets differently.",
               "data": {
                 "preset_comfort": "Comfort",
                 "preset_eco": "Eco",
@@ -145,16 +194,105 @@
       }
     }
   },
+  "selector": {
+    "room_type": {
+      "options": {
+        "living": "Living room",
+        "kitchen": "Kitchen",
+        "bathroom": "Bathroom",
+        "bedroom": "Bedroom",
+        "kids": "Kids' room",
+        "office": "Office",
+        "hallway": "Hallway",
+        "guest": "Guest room",
+        "other": "Other"
+      }
+    }
+  },
+  "services": {
+    "set_schedule": {
+      "name": "Set room schedule",
+      "description": "Change the comfort times of a room. Empty text removes the times.",
+      "fields": {
+        "entity_id": {
+          "name": "Room entity",
+          "description": "Any entity of the room, e.g. its status sensor."
+        },
+        "weekdays": {
+          "name": "Monday to Friday",
+          "description": "e.g. 06:00-08:00, 16:30-22:30"
+        },
+        "weekend": {
+          "name": "Saturday and Sunday",
+          "description": "e.g. 07:30-23:00"
+        },
+        "mon": {
+          "name": "Monday",
+          "description": "Overrides the group for this day."
+        },
+        "tue": {
+          "name": "Tuesday",
+          "description": "Overrides the group for this day."
+        },
+        "wed": {
+          "name": "Wednesday",
+          "description": "Overrides the group for this day."
+        },
+        "thu": {
+          "name": "Thursday",
+          "description": "Overrides the group for this day."
+        },
+        "fri": {
+          "name": "Friday",
+          "description": "Overrides the group for this day."
+        },
+        "sat": {
+          "name": "Saturday",
+          "description": "Overrides the group for this day."
+        },
+        "sun": {
+          "name": "Sunday",
+          "description": "Overrides the group for this day."
+        }
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
-      "heating_season": { "name": "Heating season" },
-      "manual_hold": { "name": "Manual change" },
-      "occupied": { "name": "Occupied" }
+      "heating_season": {
+        "name": "Heating season"
+      },
+      "manual_hold": {
+        "name": "Manual change"
+      },
+      "occupied": {
+        "name": "Occupied"
+      },
+      "asleep": {
+        "name": "Asleep"
+      },
+      "ventilate": {
+        "name": "Ventilate"
+      }
     },
     "button": {
-      "all_back_to_auto": { "name": "All rooms back to auto" },
-      "back_to_auto": { "name": "Back to auto" },
-      "boost": { "name": "Boost" }
+      "all_back_to_auto": {
+        "name": "All rooms back to auto"
+      },
+      "back_to_auto": {
+        "name": "Back to auto"
+      },
+      "boost": {
+        "name": "Boost"
+      },
+      "adopt_learned": {
+        "name": "Adopt learned schedule"
+      }
+    },
+    "datetime": {
+      "vacation_until": {
+        "name": "Back from vacation"
+      }
     },
     "select": {
       "heating_mode": {
@@ -163,6 +301,14 @@
           "auto": "Automatic",
           "vacation": "Vacation",
           "off": "Off"
+        }
+      },
+      "learning": {
+        "name": "Learning",
+        "state": {
+          "off": "Off",
+          "suggest": "Suggest only",
+          "auto": "Automatic"
         }
       }
     },
@@ -175,7 +321,12 @@
           "night": "Night"
         }
       },
-      "outdoor_mean": { "name": "Outdoor temperature 24 h mean" },
+      "outdoor_mean": {
+        "name": "Outdoor temperature 24 h mean"
+      },
+      "heat_demand": {
+        "name": "Heat demand"
+      },
       "desired_preset": {
         "name": "Preset",
         "state": {
@@ -190,26 +341,48 @@
       "reason": {
         "name": "Status",
         "state": {
-          "disabled": "Automation off",
+          "disabled": "Automatic off",
           "window_open": "Window open",
+          "window_drop": "Window open (temperature drop)",
           "heating_off": "Heating off",
+          "valve_exercise": "Valve exercise",
           "summer": "Summer",
           "vacation": "Vacation",
           "boost": "Boost",
-          "manual": "Manual change",
+          "manual": "Changed by hand",
           "house_away": "Nobody home",
           "house_night": "Night",
           "bedtime": "Bedtime",
+          "asleep": "Asleep",
+          "wake_preheat": "Warming up for wake-up",
+          "start_boost": "Warm-up boost",
+          "preheat": "Pre-heating",
           "comfort_time": "Comfort time",
+          "learned_comfort": "Comfort (learned)",
           "room_empty": "Room empty",
           "eco_time": "Eco time"
         }
       },
-      "auto_resumes": { "name": "Back to auto at" }
+      "auto_resumes": {
+        "name": "Back to auto at"
+      },
+      "next_change": {
+        "name": "Next change"
+      },
+      "preheat_time": {
+        "name": "Warm-up time"
+      }
     },
     "switch": {
-      "dry_run": { "name": "Dry run" },
-      "automatic": { "name": "Automatic" }
+      "dry_run": {
+        "name": "Dry run"
+      },
+      "automatic": {
+        "name": "Automatic"
+      },
+      "sleep_detection": {
+        "name": "Sleep detection"
+      }
     }
   }
 }

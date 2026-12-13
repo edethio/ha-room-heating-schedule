@@ -12,17 +12,21 @@ The first matching rule wins:
 |---|-----------|--------|
 | 1 | Room automation switched off | leave alone |
 | 2 | Window open (window contact or Better Thermostat's own detection) | leave alone, Better Thermostat pauses |
-| 3 | Heating mode **Off** | thermostat off |
-| 4 | Summer: 24 h mean outdoor temperature ≥ threshold | thermostat off |
-| 5 | Heating mode **Vacation** | Away |
-| 6 | Boost button pressed | Boost (for the boost time) |
-| 7 | Manual change active | leave alone |
-| 8 | Alarm armed away, or nobody home | Away |
-| 9 | Alarm in night mode | Sleep |
-| 10 | Between the room's bedtime and wake-up time | Sleep |
-| 11 | Comfort schedule on, room occupied (or no presence sensor) | Comfort |
-| 12 | Comfort schedule on, room empty | Eco |
-| 13 | Otherwise | Eco |
+| 3 | Window open, detected by a temperature drop (optional) | thermostat off for 15 min |
+| 4 | Heating mode **Off** | thermostat off |
+| 5 | Summer: 24 h mean outdoor temperature ≥ threshold | thermostat off (weekly valve exercise optional) |
+| 6 | Heating mode **Vacation** | Away (ends automatically before the return date) |
+| 7 | Boost button pressed | Boost (for the boost time) |
+| 8 | Manual change active | leave alone |
+| 9 | Alarm armed away, or nobody home | Away |
+| 10 | Alarm in night mode | Sleep |
+| 11 | Somebody asleep in the room (sleep detection) | Sleep, Comfort shortly before the learned wake-up time |
+| 12 | Between the fixed bedtime and wake-up time (without sleep detection) | Sleep |
+| 13 | Comfort time, room empty and "comfort only with presence" | Eco |
+| 14 | First minutes of a comfort time with a warm-up boost | Boost |
+| 15 | Pre-heat phase before a comfort time | Comfort |
+| 16 | Comfort time (fixed or learned plan) | Comfort |
+| 17 | Otherwise | Eco |
 
 **Someone is home** when any selected person is `home`, or a selected motion sensor saw motion recently. The house only switches to away after nobody has been home for the away delay (default 15 min). Leaving, arriving, going to bed, and changing the heating mode end all manual holds.
 
@@ -36,22 +40,46 @@ Manual install: copy `custom_components/room_heating_schedule` into your `/confi
 
 ## Setup
 
-1. **House** (first screen, editable later under *Configure*): alarm entity and which of its states mean away/night, people, motion sensors, outdoor temperature sensor, summer threshold.
-2. **Rooms**: on the integration page press **Add room** for each room. Pick:
-   - the Better Thermostat entity (required),
-   - a comfort schedule (a `schedule` helper works best: on = comfort, off = eco),
-   - bedtime and wake-up time (optional),
-   - presence sensors and window contacts (optional),
-   - preset names, only if your thermostat calls them differently.
+1. **House** (first screen, editable later under *Configure*): alarm entity and which of its states mean away/night, people, motion sensors, outdoor temperature sensor, summer threshold, weekly valve exercise.
+2. **Rooms**: on the integration page press **Add room**. Two pages:
+   - **Basics:** name, **room type** (living room, kitchen, bathroom, bedroom, kids' room, office, hallway, guest room, other) and the Better Thermostat entity.
+   - **Details**, pre-filled for the room type: the comfort times (*Mon–Fri* and *Sat–Sun*, optionally single days), pre-heating, warm-up boost, presence sensors, sleep detection, window and humidity, preset names. The page also shows suggested temperatures for the room type's presets.
+   No helpers are needed. An existing `schedule` helper can still be used instead of the built-in times.
 3. The integration starts in **Dry run** (`switch.<house>_dry_run` on): it calculates everything but never touches a thermostat. Watch each room's *Status* sensor for a day or two, then switch Dry run off.
 
-## Entities
+Schedules are written as `06:00-08:00, 18:30-22:00`. A block past midnight (`23:00-01:00`) is allowed.
 
-**House:** Heating mode (Automatic / Vacation / Off), Dry run, House state (home / away / night), Heating season, Outdoor temperature 24 h mean, *All rooms back to auto* button.
+### Pre-heating and warm-up boost
 
-**Each room:** Status (why the room is where it is), Preset (what the brain wants), Back to auto at (end of a manual change or boost), Manual change, Occupied (with presence sensors), Automatic switch, *Back to auto* and *Boost* buttons.
+With **pre-heat** on, the room learns how long it needs from eco to comfort (sensor *Warm-up time*) and starts that much earlier, so it is warm when the comfort time begins. A **warm-up boost** uses the boost preset for the first minutes, ideal for the bathroom in the morning and after the evening shower.
 
-## Dashboard example (Mushroom)
+### Learning (per room, needs a presence sensor)
+
+Select *Learning*: **Off**, **Suggest only** or **Automatic**. The room records per weekday and quarter hour how likely it is used. After two weeks of a weekday the learned plan is shown (suggest) or used instead of the fixed times (automatic). *Adopt learned schedule* copies it into the room's settings. Learning also records typical bedtimes and wake-up times for sleep detection.
+
+### Sleep detection (per room, needs a presence sensor)
+
+*Asleep* turns on when someone is in the room, none of the activity entities (lights, TV, …) is on for 20 minutes, and the time lies within the plausible sleep hours (19:00–11:00 by default). The room then uses its sleep preset; the first light or leaving the room ends it. Switch it with *Sleep detection*. With learning on, the room warms up shortly before the learned wake-up time.
+
+## Dashboard card
+
+The integration ships its own card, no extra download needed. Edit a dashboard → **Add card** → search for **Room Heating**. Without options it shows the heating mode and all rooms:
+
+```yaml
+type: custom:room-heating-card
+title: Heizung       # optional
+rooms:               # optional: status sensors in the wanted order
+  - sensor.bad_status
+  - sensor.wohnzimmer_status
+columns: 2           # optional
+show_house: true     # optional
+```
+
+Each room shows the current and target temperature, why it is where it is, today's plan as a timeline (hatched = pre-heating, dashed = learned suggestion), and buttons for Boost, Back to auto and editing the schedule. It follows your theme's colours. If the card does not appear after updating, reload the browser once (cache).
+
+The `room_heating_schedule.set_schedule` action changes a room's times from automations too.
+
+## Dashboard example with Mushroom cards
 
 ```yaml
 type: vertical-stack
@@ -80,10 +108,15 @@ Tip: put the *Status* sensor on the card with its translated name (it follows yo
 
 ## Kurz auf Deutsch
 
-- Jeder Raum bekommt ein Gehirn, das genau **ein Preset** von Better Thermostat wählt. Die Temperaturen pflegst du weiter in den Presets.
-- Manuelle Änderungen (am Thermostat oder auf dem Dashboard) gelten bis zum nächsten Wechsel im Zeitplan, höchstens die eingestellte Zeit. *Zurück auf Automatik* beendet sie sofort.
+- Jeder Raum bekommt ein Gehirn, das genau **ein Preset** von Better Thermostat wählt. Die Temperaturen pflegst du weiter in den Presets, die Integration schlägt pro Raumtyp passende Werte vor.
+- **Raum anlegen:** Name, Raumtyp, Thermostat. Auf der zweiten Seite sind Zeitplan und Einstellungen für den Raumtyp vorausgefüllt (z. B. Bad: Wärmeschub morgens und abends). Keine Helfer nötig.
+- **Vorheizen:** Der Raum lernt seine Aufheizzeit und ist zu Beginn der Komfortzeit warm.
+- **Lernmodus** (Aus / Nur vorschlagen / Automatisch): lernt über den Präsenzmelder, wann der Raum genutzt wird.
+- **Schlaferkennung:** Präsenz + keine Aktivität (Licht, TV) + Schlafzeitfenster = schläft. Ersetzt feste Schlafenszeiten und ist pro Raum schaltbar.
+- **Extras:** Fenster-offen über Temperatursturz, Lüften-Hinweis über Luftfeuchte, Urlaub mit Rückkehrdatum, Ventilschutz im Sommer, Wärmebedarf fürs Haus.
+- **Dashboard:** Karte „Room Heating“ direkt im Kartendialog auswählen.
+- Manuelle Änderungen gelten bis zum nächsten Wechsel im Zeitplan, höchstens die eingestellte Zeit. *Zurück auf Automatik* beendet sie sofort.
 - Startet im **Testmodus**: erst beobachten, dann ausschalten.
-- Abwesenheit: Personen + Bewegungsmelder, Alarmanlage hat Vorrang (Abwesend → Abwesend, Nacht → Schlafen).
 
 ## Development
 

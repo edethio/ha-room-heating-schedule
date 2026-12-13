@@ -1,7 +1,7 @@
 """Pure decision logic for Room Heating Schedule.
 
 Nothing in this module touches Home Assistant, so every rule can be unit
-tested in isolation. The controllers in ``house.py`` and ``room.py`` collect
+tested in isolation. The controllers in ``controller.py`` collect
 the inputs from Home Assistant and feed them into these functions.
 """
 
@@ -28,7 +28,9 @@ class Reason(StrEnum):
 
     DISABLED = "disabled"
     WINDOW_OPEN = "window_open"
+    WINDOW_DROP = "window_drop"
     HEATING_OFF = "heating_off"
+    VALVE_EXERCISE = "valve_exercise"
     SUMMER = "summer"
     VACATION = "vacation"
     BOOST = "boost"
@@ -36,7 +38,12 @@ class Reason(StrEnum):
     HOUSE_AWAY = "house_away"
     HOUSE_NIGHT = "house_night"
     BEDTIME = "bedtime"
+    ASLEEP = "asleep"
+    WAKE_PREHEAT = "wake_preheat"
+    START_BOOST = "start_boost"
+    PREHEAT = "preheat"
     COMFORT_TIME = "comfort_time"
+    LEARNED_COMFORT = "learned_comfort"
     ROOM_EMPTY = "room_empty"
     ECO_TIME = "eco_time"
 
@@ -72,6 +79,15 @@ class RoomInputs:
     comfort_time: bool
     has_occupancy: bool
     occupied: bool
+    # v0.2 additions, all with neutral defaults
+    asleep: bool = False
+    wake_preheat: bool = False
+    preheating: bool = False
+    start_boost: bool = False
+    learned_plan: bool = False
+    comfort_needs_presence: bool = True
+    window_drop: bool = False
+    valve_exercise: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,9 +109,15 @@ def decide(i: RoomInputs) -> Decision:
     if i.window_open:
         # Better Thermostat pauses the room on its own while a window is open.
         return Decision(None, Reason.WINDOW_OPEN)
+    if i.window_drop:
+        # Window detected by a temperature drop: Better Thermostat does not
+        # know about it, so we switch the thermostat off ourselves.
+        return Decision(Preset.OFF, Reason.WINDOW_DROP)
     if i.heating_mode is HeatingMode.OFF:
         return Decision(Preset.OFF, Reason.HEATING_OFF)
     if not i.heating_season:
+        if i.valve_exercise:
+            return Decision(Preset.BOOST, Reason.VALVE_EXERCISE)
         return Decision(Preset.OFF, Reason.SUMMER)
     if i.heating_mode is HeatingMode.VACATION:
         return Decision(Preset.AWAY, Reason.VACATION)
@@ -107,11 +129,22 @@ def decide(i: RoomInputs) -> Decision:
         return Decision(Preset.AWAY, Reason.HOUSE_AWAY)
     if i.house_state is HouseState.NIGHT:
         return Decision(Preset.SLEEP, Reason.HOUSE_NIGHT)
+    if i.asleep:
+        if i.wake_preheat:
+            return Decision(Preset.COMFORT, Reason.WAKE_PREHEAT)
+        return Decision(Preset.SLEEP, Reason.ASLEEP)
     if i.in_sleep_window:
         return Decision(Preset.SLEEP, Reason.BEDTIME)
     if i.comfort_time:
-        if i.has_occupancy and not i.occupied:
+        empty = i.has_occupancy and i.comfort_needs_presence and not i.occupied
+        if empty and not i.preheating:
             return Decision(Preset.ECO, Reason.ROOM_EMPTY)
+        if i.start_boost:
+            return Decision(Preset.BOOST, Reason.START_BOOST)
+        if i.preheating:
+            return Decision(Preset.COMFORT, Reason.PREHEAT)
+        if i.learned_plan:
+            return Decision(Preset.COMFORT, Reason.LEARNED_COMFORT)
         return Decision(Preset.COMFORT, Reason.COMFORT_TIME)
     return Decision(Preset.ECO, Reason.ECO_TIME)
 

@@ -1,0 +1,36 @@
+set_schedule:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: room_heating_schedule
+    weekdays:
+      example: "06:00-08:00, 16:30-22:30"
+      selector:
+        text:
+    weekend:
+      example: "07:30-23:00"
+      selector:
+        text:
+    mon:
+      selector:
+        text:
+    tue:
+      selector:
+        text:
+    wed:
+      selector:
+        text:
+    thu:
+      selector:
+        text:
+    fri:
+      selector:
+        text:
+    sat:
+      selector:
+        text:
+    sun:
+      selector:
+        text:

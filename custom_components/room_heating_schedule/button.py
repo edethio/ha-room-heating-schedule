@@ -19,10 +19,10 @@ async def async_setup_entry(
     house = entry.runtime_data
     async_add_entities([AllBackToAutoButton(house)])
     for room in house.rooms.values():
-        async_add_entities(
-            [BackToAutoButton(room), BoostButton(room)],
-            config_subentry_id=room.room_id,
-        )
+        entities: list[ButtonEntity] = [BackToAutoButton(room), BoostButton(room)]
+        if room.can_learn:
+            entities.append(AdoptLearnedButton(room))
+        async_add_entities(entities, config_subentry_id=room.room_id)
 
 
 class AllBackToAutoButton(HouseEntity, ButtonEntity):
@@ -47,3 +47,15 @@ class BoostButton(RoomEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         self.room.start_boost()
+
+
+class AdoptLearnedButton(RoomEntity, ButtonEntity):
+    """Copy the learned plan into the room's fixed schedule."""
+
+    _attr_icon = "mdi:content-save-cog-outline"
+
+    def __init__(self, room: RoomController) -> None:
+        super().__init__(room, "adopt_learned")
+
+    async def async_press(self) -> None:
+        self.room.adopt_learned()

@@ -27,6 +27,10 @@ async def async_setup_entry(
         entities: list[BinarySensorEntity] = [ManualHoldBinarySensor(room)]
         if room.occupancy_sensors:
             entities.append(OccupiedBinarySensor(room))
+        if room.can_detect_sleep:
+            entities.append(AsleepBinarySensor(room))
+        if room.humidity_sensor:
+            entities.append(VentilateBinarySensor(room))
         async_add_entities(entities, config_subentry_id=room.room_id)
 
 
@@ -68,3 +72,42 @@ class OccupiedBinarySensor(RoomEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool:
         return bool(self.room.occupied)
+
+
+class AsleepBinarySensor(RoomEntity, BinarySensorEntity):
+    """Somebody sleeps in the room (detected, no fixed times)."""
+
+    _attr_icon = "mdi:bed"
+
+    def __init__(self, room: RoomController) -> None:
+        super().__init__(room, "asleep")
+
+    @property
+    def is_on(self) -> bool:
+        return self.room.asleep
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+        return {
+            "detection_enabled": self.room.sleep_enabled,
+            "learned_bedtime": {d: self.room.learned_bedtime(i) for i, d in enumerate(days)},
+            "learned_wakeup": {d: self.room.learned_wakeup(i) for i, d in enumerate(days)},
+        }
+
+
+class VentilateBinarySensor(RoomEntity, BinarySensorEntity):
+    """Humidity above the limit: time to air the room (mould protection)."""
+
+    _attr_device_class = BinarySensorDeviceClass.MOISTURE
+
+    def __init__(self, room: RoomController) -> None:
+        super().__init__(room, "ventilate")
+
+    @property
+    def is_on(self) -> bool:
+        return self.room.ventilate
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"humidity": self.room.humidity}
