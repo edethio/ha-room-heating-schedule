@@ -274,3 +274,38 @@ async def test_set_schedule_service(
     assert data["plan_weekdays"] == "08:30-10:00"
     assert data["plan_days"] == {"sat": "09:00-11:00"}
     assert _status(hass) == "comfort_time"
+
+
+async def test_sleep_helper(
+    hass: HomeAssistant, fake_climate: FakeClimate, freezer: FrozenDateTimeFactory
+) -> None:
+    """A helper set by the user's own automation switches the room to sleep."""
+    room = {
+        "climate_entity": CLIMATE,
+        "room_type": "bedroom",
+        "plan_weekdays": "06:00-23:00",
+        "plan_weekend": "",
+        "sleep_entity": "input_select.thimo_modus",
+        "sleep_states": ["Schlafen"],
+        "bedtime": "23:30:00",
+        "wakeup": "06:00:00",
+    }
+    hass.states.async_set("input_select.thimo_modus", "Wach")
+    freezer.move_to(local(0, 21, 0))
+    await _setup(hass, room)
+    assert _status(hass) == "comfort_time"
+    assert hass.states.get("binary_sensor.bad_asleep").state == "off"
+    # No presence sensor: no detection switch, but the asleep sensor exists.
+    assert hass.states.get("switch.bad_sleep_detection") is None
+
+    hass.states.async_set("input_select.thimo_modus", "schlafen")
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.bad_asleep").state == "on"
+    assert _status(hass) == "asleep"
+    assert fake_climate.state.attributes["preset_mode"] == "sleep"
+
+    # The fixed bedtime is ignored while a sleep sensor is configured.
+    hass.states.async_set("input_select.thimo_modus", "Wach")
+    await hass.async_block_till_done()
+    await _goto(hass, freezer, local(0, 23, 45))
+    assert _status(hass) == "eco_time"

@@ -95,6 +95,9 @@ CONF_COMFORT_NEEDS_PRESENCE: Final = "comfort_needs_presence"
 # Presence and sleep
 CONF_PRESENCE: Final = "presence"  # section
 CONF_SLEEP_DETECTION: Final = "sleep_detection"
+CONF_SLEEP_ENTITY: Final = "sleep_entity"
+CONF_SLEEP_STATES: Final = "sleep_states"
+DEFAULT_SLEEP_STATES: Final = ["on"]
 CONF_ACTIVITY_ENTITIES: Final = "activity_entities"
 CONF_SLEEP_DELAY: Final = "sleep_delay"
 CONF_SLEEP_EARLIEST: Final = "sleep_earliest"

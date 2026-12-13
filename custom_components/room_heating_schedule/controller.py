@@ -65,7 +65,9 @@ from .const import (
     CONF_SLEEP_DELAY,
     CONF_SLEEP_DETECTION,
     CONF_SLEEP_EARLIEST,
+    CONF_SLEEP_ENTITY,
     CONF_SLEEP_LATEST,
+    CONF_SLEEP_STATES,
     CONF_START_BOOST,
     CONF_SUMMER_HYSTERESIS,
     CONF_SUMMER_THRESHOLD,
@@ -87,6 +89,7 @@ from .const import (
     DEFAULT_SLEEP_DELAY,
     DEFAULT_SLEEP_EARLIEST,
     DEFAULT_SLEEP_LATEST,
+    DEFAULT_SLEEP_STATES,
     DEFAULT_SUMMER_HYSTERESIS,
     DEFAULT_SUMMER_THRESHOLD,
     DOMAIN,
@@ -578,6 +581,12 @@ class RoomController(_Listeners):
         self.occupancy_sensors = _as_list(self.config.get(CONF_OCCUPANCY_SENSORS))
         self.window_sensors = _as_list(self.config.get(CONF_WINDOW_SENSORS))
         self.activity_entities = _as_list(self.config.get(CONF_ACTIVITY_ENTITIES))
+        self.sleep_entity: str | None = self.config.get(CONF_SLEEP_ENTITY) or None
+        self.sleep_states = {
+            str(v).strip().casefold()
+            for v in _as_list(self.config.get(CONF_SLEEP_STATES) or DEFAULT_SLEEP_STATES)
+            if str(v).strip()
+        } or {"on"}
         self.humidity_sensor: str | None = self.config.get(CONF_HUMIDITY_SENSOR) or None
         self.room_type: str = self.config.get(CONF_ROOM_TYPE) or "other"
         self.template = ROOM_TEMPLATES.get(self.room_type, ROOM_TEMPLATES["other"])
@@ -720,6 +729,7 @@ class RoomController(_Listeners):
             *self.occupancy_sensors,
             *self.window_sensors,
             *self.activity_entities,
+            *_as_list(self.sleep_entity),
             *_as_list(self.humidity_sensor),
             *_as_list(self.config.get(CONF_SCHEDULE)),
         ]
@@ -878,15 +888,34 @@ class RoomController(_Listeners):
             for e in self.activity_entities
         )
 
-    def _compute_sleep(self, now: datetime, now_local: datetime) -> bool:
-        if not (self.sleep_enabled and self.can_detect_sleep):
-            self._sleep = SleepDetector()
-            self._asleep_since = None
+    @property
+    def has_sleep_source(self) -> bool:
+        """Sleep comes from a sensor or the detection, not from fixed times."""
+        return bool(self.sleep_entity) or (self.sleep_enabled and self.can_detect_sleep)
+
+    def _sleep_entity_on(self) -> bool:
+        if not self.sleep_entity:
             return False
-        was = self._sleep.asleep
-        in_window = in_time_window(now_local.time(), self.sleep_earliest, self.sleep_latest)
-        delay = timedelta(minutes=self.config.get(CONF_SLEEP_DELAY, DEFAULT_SLEEP_DELAY))
-        asleep = self._sleep.update(now, bool(self.occupied), self._activity(), in_window, delay)
+        st = self.hass.states.get(self.sleep_entity)
+        return st is not None and st.state.casefold() in self.sleep_states
+
+    def _compute_sleep(self, now: datetime, now_local: datetime) -> bool:
+        was = self.asleep
+        detected = False
+        if self.sleep_enabled and self.can_detect_sleep:
+            in_window = in_time_window(
+                now_local.time(), self.sleep_earliest, self.sleep_latest
+            )
+            delay = timedelta(
+                minutes=self.config.get(CONF_SLEEP_DELAY, DEFAULT_SLEEP_DELAY)
+            )
+            detected = self._sleep.update(
+                now, bool(self.occupied), self._activity(), in_window, delay
+            )
+        else:
+            self._sleep = SleepDetector()
+        # Your own sleep helper (e.g. set by an automation) or the detection.
+        asleep = self._sleep_entity_on() or detected
         if asleep and not was:
             self._asleep_since = now
             if self.learn_mode != LEARN_OFF:
@@ -1036,7 +1065,7 @@ class RoomController(_Listeners):
         self._compute_humidity()
         self.plan = self._compute_plan(now)
         self.asleep = self._compute_sleep(now, now_local)
-        sleep_by_detection = self.sleep_enabled and self.can_detect_sleep
+        sleep_by_detection = self.has_sleep_source
 
         inputs = RoomInputs(
             enabled=self.enabled,

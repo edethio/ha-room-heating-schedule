@@ -69,7 +69,9 @@ from .const import (
     CONF_SLEEP_DELAY,
     CONF_SLEEP_DETECTION,
     CONF_SLEEP_EARLIEST,
+    CONF_SLEEP_ENTITY,
     CONF_SLEEP_LATEST,
+    CONF_SLEEP_STATES,
     CONF_START_BOOST,
     CONF_SUMMER_HYSTERESIS,
     CONF_SUMMER_THRESHOLD,
@@ -170,6 +172,8 @@ _SECTION_FIELDS: dict[str, tuple[str, ...]] = {
         CONF_OCCUPANCY_SENSORS,
         CONF_OCCUPANCY_TIMEOUT,
         CONF_COMFORT_NEEDS_PRESENCE,
+        CONF_SLEEP_ENTITY,
+        CONF_SLEEP_STATES,
         CONF_SLEEP_DETECTION,
         CONF_ACTIVITY_ENTITIES,
         CONF_SLEEP_DELAY,
@@ -273,6 +277,14 @@ def _details_schema(v: dict[str, Any]) -> vol.Schema:
                 CONF_COMFORT_NEEDS_PRESENCE,
                 default=bool(v.get(CONF_COMFORT_NEEDS_PRESENCE, True)),
             ): BooleanSelector(),
+            _opt(CONF_SLEEP_ENTITY, v): EntitySelector(
+                EntitySelectorConfig(
+                    domain=["input_boolean", "binary_sensor", "input_select", "select", "sensor", "switch"]
+                )
+            ),
+            vol.Optional(
+                CONF_SLEEP_STATES, default=list(v.get(CONF_SLEEP_STATES) or ["on"])
+            ): TextSelector(TextSelectorConfig(multiple=True)),
             vol.Optional(
                 CONF_SLEEP_DETECTION, default=bool(v.get(CONF_SLEEP_DETECTION))
             ): BooleanSelector(),
@@ -467,6 +479,8 @@ class RoomSubentryFlow(ConfigSubentryFlow):
                             CONF_OCCUPANCY_SENSORS,
                             CONF_WINDOW_SENSORS,
                             CONF_ACTIVITY_ENTITIES,
+                            CONF_SLEEP_ENTITY,
+                            CONF_SLEEP_STATES,
                             CONF_HUMIDITY_SENSOR,
                             CONF_SCHEDULE,
                             CONF_BEDTIME,

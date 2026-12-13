@@ -139,6 +139,8 @@
                 "occupancy_sensors": "Präsenzsensoren im Raum",
                 "occupancy_timeout": "Raum gilt als leer nach",
                 "comfort_needs_presence": "Komfort nur, wenn jemand im Raum ist",
+                "sleep_entity": "Schlafsensor oder Helfer",
+                "sleep_states": "Zustände für „schläft“",
                 "sleep_detection": "Schlaf automatisch erkennen",
                 "activity_entities": "Aktivität: Licht, TV, … (an = wach)",
                 "sleep_delay": "Schläft nach Ruhe von",
@@ -150,6 +152,8 @@
               "data_description": {
                 "occupancy_sensors": "Nötig für Lernen und Schlaferkennung. mmWave-Sensoren funktionieren am besten.",
                 "comfort_needs_presence": "Aus für Bad und Schlafzimmer: Die sollen warm sein, bevor du reinkommst.",
+                "sleep_entity": "Z. B. ein input_boolean, den deine eigene Automation einschaltet. Solange er einen der Zustände darunter zeigt, nutzt der Raum sein Schlaf-Preset; feste Schlafenszeiten werden dann ignoriert.",
+                "sleep_states": "Standard „on“. Bei einem Auswahl-Helfer die Option eintragen, z. B. „Schlafen“. Groß-/Kleinschreibung egal.",
                 "sleep_detection": "Schläft = jemand im Raum, keine Aktivität, innerhalb der Schlafzeiten. Ersetzt die feste Schlafenszeit.",
                 "activity_entities": "Solange eines davon an ist (oder spielt), schläft hier niemand."
               }

@@ -27,7 +27,7 @@ async def async_setup_entry(
         entities: list[BinarySensorEntity] = [ManualHoldBinarySensor(room)]
         if room.occupancy_sensors:
             entities.append(OccupiedBinarySensor(room))
-        if room.can_detect_sleep:
+        if room.can_detect_sleep or room.sleep_entity:
             entities.append(AsleepBinarySensor(room))
         if room.humidity_sensor:
             entities.append(VentilateBinarySensor(room))
@@ -91,6 +91,7 @@ class AsleepBinarySensor(RoomEntity, BinarySensorEntity):
         days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
         return {
             "detection_enabled": self.room.sleep_enabled,
+            "sleep_entity": self.room.sleep_entity,
             "learned_bedtime": {d: self.room.learned_bedtime(i) for i, d in enumerate(days)},
             "learned_wakeup": {d: self.room.learned_wakeup(i) for i, d in enumerate(days)},
         }

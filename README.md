@@ -57,6 +57,10 @@ With **pre-heat** on, the room learns how long it needs from eco to comfort (sen
 
 Select *Learning*: **Off**, **Suggest only** or **Automatic**. The room records per weekday and quarter hour how likely it is used. After two weeks of a weekday the learned plan is shown (suggest) or used instead of the fixed times (automatic). *Adopt learned schedule* copies it into the room's settings. Learning also records typical bedtimes and wake-up times for sleep detection.
 
+### Sleep sensor or helper (per room)
+
+Already know when someone sleeps, e.g. from your own automation that sets a helper? Pick it as **Sleep sensor or helper** in the room's *Presence and sleep* section. While it shows one of the *states that mean "asleep"* (default `on`; for a dropdown helper e.g. `Schlafen`) the room uses its sleep preset. Fixed bedtimes are then ignored. It can be combined with the automatic detection below: the room sleeps if either says so.
+
 ### Sleep detection (per room, needs a presence sensor)
 
 *Asleep* turns on when someone is in the room, none of the activity entities (lights, TV, …) is on for 20 minutes, and the time lies within the plausible sleep hours (19:00–11:00 by default). The room then uses its sleep preset; the first light or leaving the room ends it. Switch it with *Sleep detection*. With learning on, the room warms up shortly before the learned wake-up time.
@@ -112,6 +116,7 @@ Tip: put the *Status* sensor on the card with its translated name (it follows yo
 - **Raum anlegen:** Name, Raumtyp, Thermostat. Auf der zweiten Seite sind Zeitplan und Einstellungen für den Raumtyp vorausgefüllt (z. B. Bad: Wärmeschub morgens und abends). Keine Helfer nötig.
 - **Vorheizen:** Der Raum lernt seine Aufheizzeit und ist zu Beginn der Komfortzeit warm.
 - **Lernmodus** (Aus / Nur vorschlagen / Automatisch): lernt über den Präsenzmelder, wann der Raum genutzt wird.
+- **Eigener Schlafsensor:** Ein Helfer (z. B. von deiner Automation gesetzt) schaltet den Raum auf Schlafen, auch ein Auswahl-Helfer mit Option „Schlafen“.
 - **Schlaferkennung:** Präsenz + keine Aktivität (Licht, TV) + Schlafzeitfenster = schläft. Ersetzt feste Schlafenszeiten und ist pro Raum schaltbar.
 - **Extras:** Fenster-offen über Temperatursturz, Lüften-Hinweis über Luftfeuchte, Urlaub mit Rückkehrdatum, Ventilschutz im Sommer, Wärmebedarf fürs Haus.
 - **Dashboard:** Karte „Room Heating“ direkt im Kartendialog auswählen.

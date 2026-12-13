@@ -139,6 +139,8 @@
                 "occupancy_sensors": "Presence sensors in the room",
                 "occupancy_timeout": "Room counts as empty after",
                 "comfort_needs_presence": "Comfort only while someone is in the room",
+                "sleep_entity": "Sleep sensor or helper",
+                "sleep_states": "States that mean \"asleep\"",
                 "sleep_detection": "Detect sleep automatically",
                 "activity_entities": "Activity: lights, TV, … (on = awake)",
                 "sleep_delay": "Asleep after quiet for",
@@ -150,6 +152,8 @@
               "data_description": {
                 "occupancy_sensors": "Needed for learning and sleep detection. mmWave sensors work best.",
                 "comfort_needs_presence": "Off for bathroom and bedroom: they should be warm before you come in.",
+                "sleep_entity": "E.g. an input_boolean your own automation switches on. While it shows one of the states below, the room uses its sleep preset; fixed bedtimes are then ignored.",
+                "sleep_states": "Default \"on\". For a dropdown helper enter the option, e.g. \"Schlafen\". Case does not matter.",
                 "sleep_detection": "Asleep = someone in the room, no activity, within the sleep hours. Replaces the fixed bedtime.",
                 "activity_entities": "While any of these is on (or playing), nobody sleeps here."
               }
