@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
-from homeassistant.const import STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import STATE_HOME, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import (
     CALLBACK_TYPE,
     Context,
@@ -29,7 +29,9 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .alerts import Notifier
 from .const import (
+    BATTERY_LOW,
     COMMAND_GRACE,
     COMMAND_REPEAT,
     CONF_ACTIVITY_ENTITIES,
@@ -39,16 +41,26 @@ from .const import (
     CONF_AWAY_DELAY,
     CONF_BEDTIME,
     CONF_BOOST_MINUTES,
+    CONF_CHILD_LOCKS,
     CONF_CLIMATE,
     CONF_COMFORT_NEEDS_PRESENCE,
+    CONF_FLOOR_CLIMATES,
+    CONF_FLOOR_LEAD,
+    CONF_FROST_TEMP,
+    CONF_FROST_WHEN_OFF,
+    CONF_HEAT_SOURCE,
+    CONF_HEATING_TYPE,
     CONF_HUMIDITY_LIMIT,
     CONF_HUMIDITY_SENSOR,
     CONF_MAX_HOLD,
     CONF_MOTION_SENSORS,
     CONF_MOTION_WINDOW,
+    CONF_MOULD_PROTECTION,
     CONF_OCCUPANCY_SENSORS,
     CONF_OCCUPANCY_TIMEOUT,
     CONF_OUTDOOR_SENSOR,
+    CONF_OWNERS,
+    CONF_PARTY_ROOM,
     CONF_PERSONS,
     CONF_PLAN_DAYS,
     CONF_PLAN_WEEKDAYS,
@@ -68,11 +80,20 @@ from .const import (
     CONF_SLEEP_ENTITY,
     CONF_SLEEP_LATEST,
     CONF_SLEEP_STATES,
+    CONF_SOURCE_ACTIVE,
+    CONF_SOURCE_BUFFER,
+    CONF_SOURCE_BUFFER_MIN,
+    CONF_SOURCE_DHW,
+    CONF_SOURCE_FAULT,
+    CONF_SOURCE_FLOW,
     CONF_START_BOOST,
     CONF_SUMMER_HYSTERESIS,
     CONF_SUMMER_THRESHOLD,
+    CONF_SUN_EXPOSED,
     CONF_VALVE_EXERCISE,
     CONF_WAKEUP,
+    CONF_WEATHER,
+    CONF_WINDOW_ALERT,
     CONF_WINDOW_DROP,
     CONF_WINDOW_SENSORS,
     DAY_KEYS,
@@ -80,6 +101,8 @@ from .const import (
     DEFAULT_ALARM_NIGHT_STATES,
     DEFAULT_AWAY_DELAY,
     DEFAULT_BOOST_MINUTES,
+    DEFAULT_BUFFER_MIN,
+    DEFAULT_FLOOR_LEAD,
     DEFAULT_HUMIDITY_LIMIT,
     DEFAULT_MAX_HOLD,
     DEFAULT_MOTION_WINDOW,
@@ -92,15 +115,26 @@ from .const import (
     DEFAULT_SLEEP_STATES,
     DEFAULT_SUMMER_HYSTERESIS,
     DEFAULT_SUMMER_THRESHOLD,
+    DEFAULT_TEMP_HOLD,
+    DEFAULT_WINDOW_ALERT,
     DOMAIN,
+    FORECAST_INTERVAL,
+    FROST_HYSTERESIS,
     LEARN_AUTO,
     LEARN_MODES,
     LEARN_OFF,
     MEAN_WINDOW,
+    MOULD_MARGIN,
+    NOT_WARMING_AFTER,
+    OFFLINE_AFTER,
+    OWNER_AWAY_DELAY,
+    PARTY_END_HOUR,
     PREHEAT_MAX,
     PREHEAT_MIN,
     ROOM_TEMPLATES,
     SAMPLE_INTERVAL,
+    SOURCE_LEAD_FACTOR,
+    SOURCE_NO_START_BOOST,
     STORAGE_VERSION,
     SUBENTRY_ROOM,
     TICK_INTERVAL,
@@ -120,6 +154,7 @@ from .logic import (
     Reason,
     RoomInputs,
     decide,
+    dew_point,
     heating_season,
     hold_until,
     house_state,
@@ -127,6 +162,7 @@ from .logic import (
     next_occurrence,
     parse_time,
     rolling_mean,
+    surface_preset,
 )
 from .plan import (
     Block,
@@ -245,6 +281,10 @@ class HouseController(_Listeners):
         self.started = False
         self.vacation_until: datetime | None = None
         self.valve_exercise_now = False
+        self.party_until: datetime | None = None
+        self.forecast: list[tuple[datetime, float | None, str]] = []
+        self._forecast_at: datetime | None = None
+        self.notifier = Notifier(hass, self.config)
 
     # ------------------------------------------------------------ storage
     async def async_load(self) -> None:
@@ -260,6 +300,7 @@ class HouseController(_Listeners):
         ]
         self._room_data = dict(data.get("rooms", {}))
         self.vacation_until = _parse_dt(data.get("vacation_until"))
+        self.party_until = _parse_dt(data.get("party_until"))
 
     async def async_flush(self) -> None:
         await self._store.async_save(self._data_to_save())
@@ -287,6 +328,7 @@ class HouseController(_Listeners):
             "vacation_until": (
                 self.vacation_until.isoformat() if self.vacation_until else None
             ),
+            "party_until": self.party_until.isoformat() if self.party_until else None,
         }
 
     # ----------------------------------------------------------- lifecycle
@@ -305,6 +347,7 @@ class HouseController(_Listeners):
             *_as_list(self.config.get(CONF_PERSONS)),
             *_as_list(self.config.get(CONF_MOTION_SENSORS)),
             *_as_list(self.config.get(CONF_OUTDOOR_SENSOR)),
+            *self._source_entities(),
         ]
         if tracked:
             self._unsubs.append(
@@ -349,6 +392,16 @@ class HouseController(_Listeners):
     def _on_tick(self, _now: datetime) -> None:
         self._take_sample()
         now = dt_util.utcnow()
+        if self.config.get(CONF_WEATHER) and (
+            self._forecast_at is None or now - self._forecast_at >= FORECAST_INTERVAL
+        ):
+            self._forecast_at = now
+            self.hass.async_create_task(
+                self.async_update_forecast(), f"{DOMAIN} forecast"
+            )
+        if self.party_until is not None and now >= self.party_until:
+            self.party_until = None
+            self.async_save()
         for room in self.rooms.values():
             room.tick(now)
         self._update()
@@ -463,6 +516,9 @@ class HouseController(_Listeners):
             and local.minute < VALVE_EXERCISE_MINUTES
         )
 
+        fault = self.source_fault
+        self.notifier.update("source_fault", "source_fault", fault is not None, state=fault)
+
         if (
             self.heating_mode is HeatingMode.VACATION
             and self.vacation_until is not None
@@ -535,6 +591,156 @@ class HouseController(_Listeners):
             and room.decision.preset in (Preset.COMFORT, Preset.BOOST)
         ]
 
+    # -------------------------------------------------------- heat source
+    @property
+    def heat_source(self) -> str:
+        return self.config.get(CONF_HEAT_SOURCE) or "none"
+
+    def _source_entities(self) -> list[str]:
+        return [
+            e
+            for key in (
+                CONF_SOURCE_ACTIVE,
+                CONF_SOURCE_FLOW,
+                CONF_SOURCE_FAULT,
+                CONF_SOURCE_BUFFER,
+                CONF_SOURCE_DHW,
+            )
+            if (e := self.config.get(key))
+        ]
+
+    @property
+    def buffer_cold(self) -> bool:
+        """A buffer tank (wood, pellet, solar) has no usable heat."""
+        temp = self._float_state(self.config.get(CONF_SOURCE_BUFFER))
+        if temp is None:
+            return False
+        return temp < float(self.config.get(CONF_SOURCE_BUFFER_MIN, DEFAULT_BUFFER_MIN))
+
+    @property
+    def source_fault(self) -> str | None:
+        """State text of the fault entity while it reports a fault."""
+        entity = self.config.get(CONF_SOURCE_FAULT)
+        if not entity or (st := self.hass.states.get(entity)) is None:
+            return None
+        value = st.state.strip().casefold()
+        if value in ("", "off", "ok", "0", "none", "no", "false", "kein", "keine", "unknown", "unavailable"):
+            return None
+        return st.state
+
+    def source_status(self) -> dict[str, Any]:
+        active_entity = self.config.get(CONF_SOURCE_ACTIVE)
+        active = None
+        if active_entity and (st := self.hass.states.get(active_entity)):
+            active = st.state in (STATE_ON, "heating", "running", "on")
+            try:
+                active = active or float(st.state) > 0
+            except ValueError:
+                pass
+        fault = self.source_fault
+        if fault:
+            state = "fault"
+        elif self.buffer_cold:
+            state = "buffer_cold"
+        elif active is True:
+            state = "heating"
+        elif active is False:
+            state = "idle"
+        else:
+            state = "demand" if self.heat_demand else "idle"
+        return {
+            "state": state,
+            "type": self.heat_source,
+            "flow_temperature": self._float_state(self.config.get(CONF_SOURCE_FLOW)),
+            "buffer_temperature": self._float_state(self.config.get(CONF_SOURCE_BUFFER)),
+            "dhw_temperature": self._float_state(self.config.get(CONF_SOURCE_DHW)),
+            "fault": fault,
+        }
+
+    # ----------------------------------------------------------- forecast
+    async def async_update_forecast(self) -> None:
+        weather = self.config.get(CONF_WEATHER)
+        if not weather:
+            return
+        items: list[dict[str, Any]] = []
+        for kind in ("hourly", "twice_daily", "daily"):
+            try:
+                resp = await self.hass.services.async_call(
+                    "weather",
+                    "get_forecasts",
+                    {"entity_id": weather, "type": kind},
+                    blocking=True,
+                    return_response=True,
+                )
+            except (HomeAssistantError, ValueError) as err:
+                _LOGGER.debug("Forecast %s from %s failed: %s", kind, weather, err)
+                continue
+            items = ((resp or {}).get(weather) or {}).get("forecast") or []
+            if items:
+                break
+        forecast: list[tuple[datetime, float | None, str]] = []
+        for item in items:
+            when = _parse_dt(item.get("datetime"))
+            if when is None:
+                continue
+            try:
+                temp = float(item.get("temperature"))
+            except (TypeError, ValueError):
+                temp = None
+            forecast.append((when, temp, str(item.get("condition") or "")))
+        self.forecast = forecast
+        self._evaluate_rooms()
+
+    def _forecast_window(self, hours: float) -> list[tuple[datetime, float | None, str]]:
+        now = dt_util.utcnow()
+        end = now + timedelta(hours=hours)
+        return [f for f in self.forecast if now - timedelta(hours=1) <= f[0] <= end]
+
+    def lead_factor(self) -> float:
+        """Longer pre-heating for slow heat sources and cold weather."""
+        factor = SOURCE_LEAD_FACTOR.get(self.heat_source, 1.0)
+        temps = [t for _w, t, _c in self._forecast_window(6) if t is not None]
+        coldest = min(temps) if temps else self._float_state(
+            self.config.get(CONF_OUTDOOR_SENSOR)
+        )
+        if coldest is not None:
+            if coldest < -5:
+                factor *= 1.5
+            elif coldest < 0:
+                factor *= 1.25
+        return factor
+
+    def sunny_soon(self) -> bool:
+        """Sun in the next three hours during the day: sunny rooms need less."""
+        local = dt_util.now()
+        if not 8 <= local.hour < 15:
+            return False
+        window = self._forecast_window(3)
+        return bool(window) and all(c in ("sunny", "partlycloudy") for _w, _t, c in window)
+
+    @property
+    def start_boost_allowed(self) -> bool:
+        return self.heat_source not in SOURCE_NO_START_BOOST and not self.buffer_cold
+
+    # -------------------------------------------------------------- party
+    @property
+    def party_active(self) -> bool:
+        return self.party_until is not None and dt_util.utcnow() < self.party_until
+
+    @callback
+    def set_party(self, on: bool) -> None:
+        if on:
+            local = dt_util.now()
+            end = local.replace(hour=PARTY_END_HOUR, minute=0, second=0, microsecond=0)
+            while end <= local + timedelta(hours=2):
+                end += timedelta(days=1)
+            self.party_until = dt_util.as_utc(end)
+        else:
+            self.party_until = None
+        self.async_save()
+        self._notify()
+        self._evaluate_rooms()
+
     @callback
     def update_room(self, room_id: str, changes: dict[str, Any]) -> None:
         """Write new settings into a room's subentry (this reloads the entry)."""
@@ -587,9 +793,28 @@ class RoomController(_Listeners):
             for v in _as_list(self.config.get(CONF_SLEEP_STATES) or DEFAULT_SLEEP_STATES)
             if str(v).strip()
         } or {"on"}
+        self.heating_type: str = self.config.get(CONF_HEATING_TYPE) or "radiator"
+        self.floor_climates = [
+            c for c in _as_list(self.config.get(CONF_FLOOR_CLIMATES)) if c != self.climate
+        ]
+        self.floor_lead = int(self.config.get(CONF_FLOOR_LEAD, DEFAULT_FLOOR_LEAD))
+        # (entity, slow) for every heating surface; slow = floor heating.
+        self.surfaces: list[tuple[str, bool]] = [
+            (self.climate, self.heating_type == "floor"),
+            *((c, True) for c in self.floor_climates),
+        ]
+        self.child_locks = _as_list(self.config.get(CONF_CHILD_LOCKS))
+        self.owners = _as_list(self.config.get(CONF_OWNERS))
+        self.sun_exposed = bool(self.config.get(CONF_SUN_EXPOSED, False))
+        self.frost_temp = float(self.config.get(CONF_FROST_TEMP, 0) or 0)
+        self.frost_when_off = bool(self.config.get(CONF_FROST_WHEN_OFF, True))
         self.humidity_sensor: str | None = self.config.get(CONF_HUMIDITY_SENSOR) or None
         self.room_type: str = self.config.get(CONF_ROOM_TYPE) or "other"
         self.template = ROOM_TEMPLATES.get(self.room_type, ROOM_TEMPLATES["other"])
+        self.party_room = bool(
+            self.config.get(CONF_PARTY_ROOM, self.room_type in ("living", "kitchen"))
+        )
+        self.mould_protection = bool(self.config.get(CONF_MOULD_PROTECTION, True))
 
         # Where comfort times come from: an external schedule entity, the
         # built-in weekly plan, or (rooms from v0.1 without either) all day.
@@ -636,6 +861,19 @@ class RoomController(_Listeners):
         )
         self.bedtimes: list[float | None] = _seven(stored.get("bedtimes"))
         self.wakeups: list[float | None] = _seven(stored.get("wakeups"))
+        self.guests: bool = bool(stored.get("guests", False))
+        self.heat_minutes: float = float(stored.get("heat_minutes", 0.0))
+        self.stats_date: str | None = stored.get("stats_date")
+        self.comfort_minutes_today: int = int(stored.get("comfort_minutes_today", 0))
+        self.minutes_today: int = int(stored.get("minutes_today", 0))
+        self.frost_active = False
+        self.mould_risk = False
+        self.dew_point: float | None = None
+        self.owner_away = False
+        self._owner_away_since: datetime | None = None
+        self.floor_preheating = False
+        self._since: dict[str, datetime] = {}
+        self._battery_entities: list[str] = []
 
         self.plan: PlanState | None = None
         self.learned_today = False
@@ -677,6 +915,11 @@ class RoomController(_Listeners):
             "preheat_minutes": round(self.preheat_minutes, 1),
             "bedtimes": self.bedtimes,
             "wakeups": self.wakeups,
+            "guests": self.guests,
+            "heat_minutes": round(self.heat_minutes, 1),
+            "stats_date": self.stats_date,
+            "comfort_minutes_today": self.comfort_minutes_today,
+            "minutes_today": self.minutes_today,
         }
 
     # --------------------------------------------------------- properties
@@ -690,8 +933,29 @@ class RoomController(_Listeners):
 
     @property
     def lead(self) -> int:
-        """Pre-heat minutes in use (0 when pre-heating is off)."""
-        return round(self.preheat_minutes) if self.preheat_enabled else 0
+        """Pre-heat minutes in use (0 when pre-heating is off).
+
+        The learned warm-up time grows for slow heat sources and cold
+        weather. Sunny rooms skip pre-heating when sun is forecast, and an
+        empty buffer tank has no heat to pre-heat with.
+        """
+        if not self.preheat_enabled or self.house.buffer_cold:
+            return 0
+        if self.sun_exposed and self.house.sunny_soon():
+            return 0
+        return min(240, round(self.preheat_minutes * self.house.lead_factor()))
+
+    @property
+    def floor_lead_now(self) -> int:
+        if self.house.buffer_cold:
+            return 0
+        return min(360, round(self.floor_lead * self.house.lead_factor()))
+
+    @property
+    def start_boost_now(self) -> int:
+        if self.heating_type == "floor" or not self.house.start_boost_allowed:
+            return 0
+        return self.start_boost_minutes
 
     def learned_week(self) -> list[list[Block]]:
         return [self.model.blocks(day) for day in range(7)]
@@ -719,17 +983,38 @@ class RoomController(_Listeners):
 
     # ----------------------------------------------------------- lifecycle
     @callback
+    def _find_battery_entities(self) -> list[str]:
+        """Battery sensors on the same devices as the room's thermostats."""
+        from homeassistant.helpers import entity_registry as er
+
+        reg = er.async_get(self.hass)
+        found: list[str] = []
+        for entity, _slow in self.surfaces:
+            entry = reg.async_get(entity)
+            if entry is None or entry.device_id is None:
+                continue
+            for other in er.async_entries_for_device(reg, entry.device_id):
+                if other.domain == "sensor" and (
+                    other.original_device_class == "battery"
+                    or other.device_class == "battery"
+                ):
+                    found.append(other.entity_id)
+        return found
+
     def async_start(self) -> None:
         self._unsubs.append(
             async_track_state_change_event(
                 self.hass, [self.climate], self._on_climate_change
             )
         )
+        self._battery_entities = self._find_battery_entities()
         others = [
             *self.occupancy_sensors,
             *self.window_sensors,
             *self.activity_entities,
             *_as_list(self.sleep_entity),
+            *self.owners,
+            *self.child_locks,
             *_as_list(self.humidity_sensor),
             *_as_list(self.config.get(CONF_SCHEDULE)),
         ]
@@ -792,6 +1077,11 @@ class RoomController(_Listeners):
             or old.attributes.get("preset_mode") != new.attributes.get("preset_mode")
         )
         if not changed:
+            if old.attributes.get("current_temperature") != new.attributes.get(
+                "current_temperature"
+            ) and (self.frost_temp > 0 or self.humidity_sensor):
+                # Room temperature matters for frost and mould protection.
+                self.evaluate()
             return
 
         if self._is_own_change(new):
@@ -871,7 +1161,11 @@ class RoomController(_Listeners):
         week = self.active_week()
         if self.plan_source == PLAN_ALWAYS and not self.learned_today:
             return PlanState(True, False, False, None)
-        return plan_state(week, now_local, self.lead, self.start_boost_minutes)
+        if self.floor_climates or self.heating_type == "floor":
+            self.floor_preheating = plan_state(
+                week, now_local, self.floor_lead_now
+            ).preheating
+        return plan_state(week, now_local, self.lead, self.start_boost_now)
 
     def _schedule_boundaries(self, now_local: datetime) -> list[datetime | None]:
         boundaries: list[datetime | None] = []
@@ -970,11 +1264,158 @@ class RoomController(_Listeners):
         except (TypeError, ValueError):
             return None
 
+    def _compute_protection(self) -> None:
+        """Frost protection with hysteresis, and mould risk from the dew point."""
+        temp = self._current_temperature()
+        if self.frost_temp > 0 and temp is not None:
+            if temp < self.frost_temp:
+                self.frost_active = True
+            elif temp >= self.frost_temp + FROST_HYSTERESIS:
+                self.frost_active = False
+        elif self.frost_temp <= 0:
+            self.frost_active = False
+        self.dew_point = None
+        self.mould_risk = False
+        if temp is not None and self.humidity is not None:
+            self.dew_point = round(dew_point(temp, self.humidity), 1)
+            # Outer walls are a few kelvin colder than the air; when the air is
+            # less than MOULD_MARGIN above the dew point they can get damp.
+            self.mould_risk = self.mould_protection and temp - self.dew_point < MOULD_MARGIN
+        if self.mould_risk:
+            self.ventilate = True
+
+    def _compute_owner(self, now: datetime) -> None:
+        if not self.owners:
+            self.owner_away = False
+            return
+        home = any(
+            (st := self.hass.states.get(e)) is not None and st.state == STATE_HOME
+            for e in self.owners
+        )
+        known = any(
+            (st := self.hass.states.get(e)) is not None and st.state not in _BAD_STATES
+            for e in self.owners
+        )
+        if home or not known:
+            self._owner_away_since = None
+            self.owner_away = False
+            return
+        if self._owner_away_since is None:
+            self._owner_away_since = now
+        self.owner_away = now - self._owner_away_since >= OWNER_AWAY_DELAY
+
+    def _since_flag(self, key: str, active: bool, now: datetime) -> timedelta:
+        """How long a condition has been true (0 when it is not)."""
+        if not active:
+            self._since.pop(key, None)
+            return timedelta()
+        start = self._since.setdefault(key, now)
+        return now - start
+
+    def _check_alerts(self, now: datetime) -> None:
+        notifier = self.house.notifier
+        if not notifier.enabled:
+            return
+        key = self.room_id
+        limit = timedelta(
+            minutes=self.house.config.get(CONF_WINDOW_ALERT, DEFAULT_WINDOW_ALERT)
+        )
+        open_for = self._since_flag(
+            "window", bool(self.window_open or self.window_drop_until), now
+        )
+        notifier.update(
+            f"window_open:{key}",
+            "window_open",
+            open_for >= limit,
+            room=self.name,
+            minutes=int(open_for.total_seconds() // 60),
+        )
+
+        st = self.hass.states.get(self.climate)
+        current = self._current_temperature()
+        target = None
+        if st is not None:
+            try:
+                target = float(st.attributes.get("temperature"))
+            except (TypeError, ValueError):
+                target = None
+        comfort = self.decision is not None and self.decision.preset is Preset.COMFORT
+        comfort_for = self._since_flag("comfort", comfort, now)
+        cold = (
+            comfort
+            and current is not None
+            and target is not None
+            and current < target - 1.5
+            and comfort_for >= NOT_WARMING_AFTER
+        )
+        notifier.update(
+            f"not_warming:{key}", "not_warming", cold,
+            room=self.name, current=current, target=target,
+        )
+
+        for entity, _slow in self.surfaces:
+            cst = self.hass.states.get(entity)
+            off = cst is None or cst.state in _BAD_STATES
+            notifier.update(
+                f"offline:{entity}",
+                "offline",
+                self._since_flag(f"offline:{entity}", off, now) >= OFFLINE_AFTER,
+                room=self.name,
+                entity=entity,
+            )
+        for entity in self._battery_entities:
+            bst = self.hass.states.get(entity)
+            try:
+                value = float(bst.state) if bst is not None else None
+            except ValueError:
+                value = None
+            notifier.update(
+                f"battery:{entity}",
+                "battery",
+                value is not None and value <= BATTERY_LOW,
+                room=self.name,
+                entity=entity,
+                value=value,
+            )
+        notifier.update(
+            f"frost:{key}", "frost", self.frost_active, room=self.name, current=current
+        )
+
+    def _count_stats(self, now_local: datetime) -> None:
+        today = now_local.date().isoformat()
+        if self.stats_date != today:
+            self.stats_date = today
+            self.comfort_minutes_today = 0
+            self.minutes_today = 0
+        self.minutes_today += 1
+        if self.decision is not None and self.decision.preset in (
+            Preset.COMFORT,
+            Preset.BOOST,
+        ):
+            self.comfort_minutes_today += 1
+        heating = False
+        for entity, _slow in self.surfaces:
+            st = self.hass.states.get(entity)
+            if st is not None and st.attributes.get("hvac_action") == "heating":
+                heating = True
+        if heating:
+            self.heat_minutes += 1
+        if self.minutes_today % 15 == 0:
+            self.house.async_save()
+
+    @property
+    def comfort_share_today(self) -> float | None:
+        if not self.minutes_today:
+            return None
+        return round(100 * self.comfort_minutes_today / self.minutes_today, 1)
+
     # --------------------------------------------------------------- tick
     @callback
     def tick(self, now: datetime) -> None:
-        """Called once a minute by the house: learning and temperature log."""
+        """Called once a minute by the house: learning, statistics, alerts."""
         now_local = dt_util.as_local(now)
+        self._count_stats(now_local)
+        self._check_alerts(now)
         if self.can_learn and self.learn_mode != LEARN_OFF:
             self._record_occupancy(now, now_local)
         if self.config.get(CONF_WINDOW_DROP):
@@ -1063,6 +1504,8 @@ class RoomController(_Listeners):
         if self.window_drop_until is not None and self.window_drop_until <= now:
             self.window_drop_until = None
         self._compute_humidity()
+        self._compute_protection()
+        self._compute_owner(now)
         self.plan = self._compute_plan(now)
         self.asleep = self._compute_sleep(now, now_local)
         sleep_by_detection = self.has_sleep_source
@@ -1090,6 +1533,12 @@ class RoomController(_Listeners):
             comfort_needs_presence=self.comfort_needs_presence,
             window_drop=self.window_drop_until is not None,
             valve_exercise=self.house.valve_exercise_now,
+            frost_active=self.frost_active,
+            frost_when_off=self.frost_when_off,
+            mould_risk=self.mould_risk,
+            owner_away=self.owner_away,
+            party=self.party_room and self.house.party_active,
+            guests=self.guests,
         )
         old_preset = self.decision.preset if self.decision else None
         self.decision = decide(inputs)
@@ -1108,38 +1557,53 @@ class RoomController(_Listeners):
             decision = self.decision
             if decision is None or decision.preset is None:
                 return
-            state = self.hass.states.get(self.climate)
-            if state is None or state.state in _BAD_STATES:
-                return
+            for entity, slow in self.surfaces:
+                preset = surface_preset(decision, slow, self.floor_preheating)
+                if preset is not None:
+                    await self._apply_surface(entity, preset)
 
-            if decision.preset is Preset.OFF:
-                if state.state != "off":
-                    await self._command("set_hvac_mode", {"hvac_mode": "off"})
-                return
+    async def _apply_surface(self, entity: str, preset: Preset) -> None:
+        state = self.hass.states.get(entity)
+        if state is None or state.state in _BAD_STATES:
+            return
 
-            if state.state == "off":
-                await self._command("set_hvac_mode", {"hvac_mode": "heat"})
-                state = self.hass.states.get(self.climate) or state
+        if preset is Preset.OFF:
+            if state.state != "off":
+                await self._command("set_hvac_mode", {"hvac_mode": "off"}, entity)
+            return
 
-            target = self.presets[decision.preset]
-            available = state.attributes.get("preset_modes") or []
-            if available and target not in available:
-                if target not in self._warned:
-                    self._warned.add(target)
-                    _LOGGER.warning(
-                        "%s: preset '%s' is not offered by %s (it has %s). "
-                        "Set the preset names in the room settings",
-                        self.name,
-                        target,
-                        self.climate,
-                        ", ".join(available),
-                    )
-                return
-            if state.attributes.get("preset_mode") != target:
-                await self._command("set_preset_mode", {"preset_mode": target})
+        if state.state == "off":
+            await self._command("set_hvac_mode", {"hvac_mode": "heat"}, entity)
+            state = self.hass.states.get(entity) or state
 
-    async def _command(self, service: str, data: dict[str, Any]) -> None:
-        key = (service, tuple(sorted(data.items())))
+        if preset is Preset.FROST:
+            target_temp = self.frost_temp + FROST_HYSTERESIS
+            if state.attributes.get("temperature") != target_temp:
+                await self._command("set_temperature", {"temperature": target_temp}, entity)
+            return
+
+        target = self.presets[preset]
+        available = state.attributes.get("preset_modes") or []
+        if available and target not in available:
+            if target not in self._warned:
+                self._warned.add(target)
+                _LOGGER.warning(
+                    "%s: preset '%s' is not offered by %s (it has %s). "
+                    "Set the preset names in the room settings",
+                    self.name,
+                    target,
+                    entity,
+                    ", ".join(available),
+                )
+            return
+        if state.attributes.get("preset_mode") != target:
+            await self._command("set_preset_mode", {"preset_mode": target}, entity)
+
+    async def _command(
+        self, service: str, data: dict[str, Any], entity: str | None = None
+    ) -> None:
+        entity = entity or self.climate
+        key = (entity, service, tuple(sorted(data.items())))
         now = dt_util.utcnow()
         if (
             self._last_command == key
@@ -1157,7 +1621,7 @@ class RoomController(_Listeners):
             await self.hass.services.async_call(
                 "climate",
                 service,
-                {"entity_id": self.climate, **data},
+                {"entity_id": entity, **data},
                 blocking=True,
                 context=context,
             )
@@ -1210,6 +1674,52 @@ class RoomController(_Listeners):
         self._last_command = None
         self.house.async_save()
         self.evaluate()
+
+    async def async_set_temperature(
+        self, temperature: float, minutes: float = DEFAULT_TEMP_HOLD
+    ) -> None:
+        """Change the target for a fixed time (the -/+ on the card)."""
+        self.hold_until = dt_util.utcnow() + timedelta(minutes=minutes)
+        self.boost_until = None
+        self.house.async_save()
+        self.evaluate()
+        if self.house.dry_run:
+            return
+        async with self._apply_lock:
+            for entity, _slow in self.surfaces:
+                st = self.hass.states.get(entity)
+                if st is None or st.state in _BAD_STATES:
+                    continue
+                if st.state == "off":
+                    await self._command("set_hvac_mode", {"hvac_mode": "heat"}, entity)
+                await self._command(
+                    "set_temperature", {"temperature": float(temperature)}, entity
+                )
+
+    @callback
+    def set_guests(self, on: bool) -> None:
+        self.guests = on
+        self.house.async_save()
+        self.evaluate()
+
+    @property
+    def child_lock_on(self) -> bool | None:
+        states = [self.hass.states.get(e) for e in self.child_locks]
+        known = [st for st in states if st is not None and st.state not in _BAD_STATES]
+        if not known:
+            return None
+        return all(st.state in (STATE_ON, "locked") for st in known)
+
+    async def async_set_child_lock(self, on: bool) -> None:
+        for entity in self.child_locks:
+            domain = entity.split(".", 1)[0]
+            if domain == "lock":
+                service = "lock" if on else "unlock"
+            else:
+                domain, service = "homeassistant", "turn_on" if on else "turn_off"
+            await self.hass.services.async_call(
+                domain, service, {"entity_id": entity}, blocking=True
+            )
 
     @callback
     def set_learn_mode(self, mode: str) -> None:

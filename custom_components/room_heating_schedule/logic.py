@@ -21,6 +21,8 @@ class Preset(StrEnum):
     AWAY = "away"
     BOOST = "boost"
     OFF = "off"
+    # Not a thermostat preset: the integration sets the frost temperature.
+    FROST = "frost"
 
 
 class Reason(StrEnum):
@@ -46,6 +48,12 @@ class Reason(StrEnum):
     LEARNED_COMFORT = "learned_comfort"
     ROOM_EMPTY = "room_empty"
     ECO_TIME = "eco_time"
+    FROST = "frost"
+    MOULD = "mould"
+    OWNER_AWAY = "owner_away"
+    PARTY = "party"
+    GUESTS = "guests"
+    FLOOR_PREHEAT = "floor_preheat"
 
 
 class HouseState(StrEnum):
@@ -88,6 +96,13 @@ class RoomInputs:
     comfort_needs_presence: bool = True
     window_drop: bool = False
     valve_exercise: bool = False
+    # v0.3 additions
+    frost_active: bool = False
+    frost_when_off: bool = True
+    mould_risk: bool = False
+    owner_away: bool = False
+    party: bool = False
+    guests: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,12 +118,23 @@ class Decision:
 
 
 def decide(i: RoomInputs) -> Decision:
-    """Pick exactly one preset for a room. The first matching rule wins."""
+    """Pick exactly one preset for a room. Mould protection may raise it."""
+    d = _decide(i)
+    if i.mould_risk and d.preset in (Preset.AWAY, Preset.SLEEP):
+        return Decision(Preset.ECO, Reason.MOULD)
+    return d
+
+
+def _decide(i: RoomInputs) -> Decision:
+    """The first matching rule wins."""
     if not i.enabled:
         return Decision(None, Reason.DISABLED)
     if i.window_open:
         # Better Thermostat pauses the room on its own while a window is open.
         return Decision(None, Reason.WINDOW_OPEN)
+    heating_off = i.heating_mode is HeatingMode.OFF or not i.heating_season
+    if i.frost_active and (i.frost_when_off or not heating_off):
+        return Decision(Preset.FROST, Reason.FROST)
     if i.window_drop:
         # Window detected by a temperature drop: Better Thermostat does not
         # know about it, so we switch the thermostat off ourselves.
@@ -127,12 +153,18 @@ def decide(i: RoomInputs) -> Decision:
         return Decision(None, Reason.MANUAL)
     if i.house_state is HouseState.AWAY:
         return Decision(Preset.AWAY, Reason.HOUSE_AWAY)
+    if i.owner_away and not i.guests:
+        return Decision(Preset.ECO, Reason.OWNER_AWAY)
     if i.house_state is HouseState.NIGHT:
         return Decision(Preset.SLEEP, Reason.HOUSE_NIGHT)
     if i.asleep:
         if i.wake_preheat:
             return Decision(Preset.COMFORT, Reason.WAKE_PREHEAT)
         return Decision(Preset.SLEEP, Reason.ASLEEP)
+    if i.guests:
+        return Decision(Preset.COMFORT, Reason.GUESTS)
+    if i.party:
+        return Decision(Preset.COMFORT, Reason.PARTY)
     if i.in_sleep_window:
         return Decision(Preset.SLEEP, Reason.BEDTIME)
     if i.comfort_time:
@@ -147,6 +179,37 @@ def decide(i: RoomInputs) -> Decision:
             return Decision(Preset.COMFORT, Reason.LEARNED_COMFORT)
         return Decision(Preset.COMFORT, Reason.COMFORT_TIME)
     return Decision(Preset.ECO, Reason.ECO_TIME)
+
+
+def surface_preset(d: Decision, slow: bool, preheating: bool) -> Preset | None:
+    """Preset for one heating surface of a room.
+
+    Fast surfaces (radiators) follow the room decision. Slow ones (floor
+    heating) skip boost peaks, ignore short window-drop pauses and start
+    comfort earlier (``preheating`` from their own, longer lead time).
+    """
+    preset = d.preset
+    if not slow or preset is None:
+        return preset
+    if d.reason is Reason.VALVE_EXERCISE:
+        return preset
+    if d.reason is Reason.WINDOW_DROP:
+        return None  # a floor does not cool down in 15 minutes
+    if preset is Preset.BOOST:
+        return Preset.COMFORT
+    if preheating and d.reason in (Reason.ECO_TIME, Reason.ROOM_EMPTY):
+        return Preset.COMFORT
+    return preset
+
+
+def dew_point(temp: float, humidity: float) -> float:
+    """Dew point in °C (Magnus formula)."""
+    import math
+
+    humidity = max(1.0, min(100.0, humidity))
+    a, b = 17.62, 243.12
+    gamma = (a * temp) / (b + temp) + math.log(humidity / 100.0)
+    return (b * gamma) / (a - gamma)
 
 
 def house_state(

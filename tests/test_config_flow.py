@@ -25,6 +25,8 @@ def _details(**sections: dict) -> dict:
         "plan": {},
         "plan_days": {},
         "presence": {},
+        "surfaces": {},
+        "protection": {},
         "climate_extras": {},
         "advanced": {},
         CONF_PRESETS: dict(DEFAULT_PRESETS),
@@ -42,11 +44,14 @@ async def test_full_flow(hass: HomeAssistant) -> None:
     )
     assert result["type"] is FlowResultType.FORM
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"name": "Heizung"}
+        result["flow_id"],
+        {"name": "Heizung", "source": {"heat_source": "gas"}, "notifications": {}},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     entry = result["result"]
     await hass.async_block_till_done()
+    assert entry.data["heat_source"] == "gas"
+    assert "source" not in entry.data
 
     # Only one house.
     again = await hass.config_entries.flow.async_init(
@@ -77,6 +82,8 @@ async def test_full_flow(hass: HomeAssistant) -> None:
             },
             "plan_days": {"fri": "05:45-07:30"},
             "presence": {"comfort_needs_presence": False, "sleep_detection": False},
+            "surfaces": {"floor_climates": ["climate.bad_fussboden"]},
+            "protection": {"frost_temp": 8},
             "climate_extras": {},
             "advanced": {},
             CONF_PRESETS: dict(DEFAULT_PRESETS),
@@ -90,6 +97,9 @@ async def test_full_flow(hass: HomeAssistant) -> None:
     assert data[CONF_ROOM_TYPE] == "bathroom"
     assert data["start_boost_minutes"] == 20
     assert data["plan_days"] == {"fri": "05:45-07:30"}
+    assert data["floor_climates"] == ["climate.bad_fussboden"]
+    assert data["frost_temp"] == 8
+    assert data["heating_type"] == "radiator"
 
     # Duplicate thermostat is refused on the first page.
     result = await hass.config_entries.subentries.async_init(
@@ -134,8 +144,15 @@ async def test_full_flow(hass: HomeAssistant) -> None:
     result = await hass.config_entries.options.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {"away_delay": 20}
+        result["flow_id"],
+        {
+            "away_delay": 20,
+            "source": {"heat_source": "wood", "source_buffer_min": 50},
+            "notifications": {"notify_events": ["frost"]},
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.options["away_delay"] == 20
+    assert entry.options["heat_source"] == "wood"
+    assert entry.options["notify_events"] == ["frost"]

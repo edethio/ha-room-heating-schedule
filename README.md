@@ -1,8 +1,28 @@
+<p align="center"><img src="images/logo.png" alt="Room Heating Schedule" width="420"></p>
+
 # Room Heating Schedule
 
-A Home Assistant integration that gives every room one "brain". The brain looks at presence, the alarm system, time of day, room occupancy and the outdoor temperature, and picks exactly **one preset** for the room's thermostat (made for [Better Thermostat](https://github.com/KartoffelToby/better_thermostat)). The temperatures themselves stay in the thermostat's presets.
+A Home Assistant integration that gives every room one "brain". It looks at presence, the alarm system, time of day, room occupancy, sleep, the weather and the outdoor temperature, and picks exactly **one preset** for the room's thermostats (made for [Better Thermostat](https://github.com/KartoffelToby/better_thermostat), which keeps doing calibration and the external room sensor). The temperatures themselves stay in the thermostat's presets.
 
-Manual changes always win for a while: if someone turns a thermostat up, the room is left alone until its next schedule change (at most a few hours), then returns to automatic.
+Everything is optional. A room needs only a name, a room type and a thermostat; every other feature is switched on by filling in its field.
+
+<p align="center"><img src="images/card.png" alt="Dashboard card" width="640"></p>
+
+## Features
+
+- **Room types** (living room, kitchen, bathroom, bedroom, kids' room, office, hallway, guest room, basement, attic, garage, other) pre-fill the schedule and settings and suggest preset temperatures.
+- **Built-in weekly schedule**, no helpers: Mon–Fri, Sat–Sun, single days. A graphical editor in the sidebar panel paints it with the mouse or finger.
+- **Several heating surfaces per room:** radiator, wall heating or floor heating, also combined. A floor carries the base load and starts early; a radiator covers peaks and boosts.
+- **Pre-heating** with a learned warm-up time, adjusted to the heat source and the weather forecast. **Warm-up boost** at the start of a comfort time (bathroom).
+- **Learning** from presence sensors: off, suggest only, or automatic.
+- **Sleep:** your own sleep helper or sensor, automatic sleep detection (presence + no activity), or fixed times.
+- **Room belongs to a person:** only that room goes to eco when its owner is away.
+- **Frost protection** for basement, attic and garage (optionally also with the heating off and in summer), **mould protection** from the dew point.
+- **Heat source integration (read only):** gas, oil, pellet, wood with buffer tank, heat pump, district heating, electric. Heat pumps get gentler pre-heating and no boost peaks, a cold buffer stops pre-heating, faults are reported.
+- **Party, guests, vacation** with return date, **child lock** switch for all thermostats of a room.
+- **Notifications:** window open too long, room not getting warm, thermostat offline, battery low, heat source fault, frost protection.
+- **Statistics:** heating hours per room (for long-term statistics), comfort share today, heat demand of the house.
+- **Dashboard card** for the whole family and a **sidebar panel**, both shipped with the integration.
 
 ## How a room decides
 
@@ -11,24 +31,26 @@ The first matching rule wins:
 | # | Condition | Result |
 |---|-----------|--------|
 | 1 | Room automation switched off | leave alone |
-| 2 | Window open (window contact or Better Thermostat's own detection) | leave alone, Better Thermostat pauses |
-| 3 | Window open, detected by a temperature drop (optional) | thermostat off for 15 min |
-| 4 | Heating mode **Off** | thermostat off |
-| 5 | Summer: 24 h mean outdoor temperature ≥ threshold | thermostat off (weekly valve exercise optional) |
-| 6 | Heating mode **Vacation** | Away (ends automatically before the return date) |
-| 7 | Boost button pressed | Boost (for the boost time) |
-| 8 | Manual change active | leave alone |
-| 9 | Alarm armed away, or nobody home | Away |
-| 10 | Alarm in night mode | Sleep |
-| 11 | Somebody asleep in the room (sleep detection) | Sleep, Comfort shortly before the learned wake-up time |
-| 12 | Between the fixed bedtime and wake-up time (without sleep detection) | Sleep |
-| 13 | Comfort time, room empty and "comfort only with presence" | Eco |
-| 14 | First minutes of a comfort time with a warm-up boost | Boost |
-| 15 | Pre-heat phase before a comfort time | Comfort |
-| 16 | Comfort time (fixed or learned plan) | Comfort |
-| 17 | Otherwise | Eco |
+| 2 | Window open (contact or Better Thermostat's own detection) | leave alone, Better Thermostat pauses |
+| 3 | Room below its frost temperature | heat to frost temperature + 1 K (with the heating off only if allowed) |
+| 4 | Window open, detected by a temperature drop (optional) | radiators off for 15 min, floor heating unchanged |
+| 5 | Heating mode **Off** | thermostat off |
+| 6 | Summer: 24 h mean outdoor temperature ≥ threshold | thermostat off (weekly valve exercise optional) |
+| 7 | Heating mode **Vacation** | Away (ends automatically before the return date) |
+| 8 | Boost button | Boost |
+| 9 | Manual change or − / + on the card | leave alone (card: 2 hours) |
+| 10 | Alarm armed away, or nobody home | Away |
+| 11 | The room's owner is away (and no guests) | Eco |
+| 12 | Alarm in night mode | Sleep |
+| 13 | Asleep (sleep helper or detection) | Sleep, Comfort shortly before the learned wake-up time |
+| 14 | Guests in the room / party in a party room | Comfort |
+| 15 | Between fixed bedtime and wake-up time | Sleep |
+| 16 | Comfort time, room empty and "comfort only with presence" | Eco |
+| 17 | First minutes of a comfort time with warm-up boost | Boost (radiators), Comfort (floor) |
+| 18 | Pre-heat phase / comfort time | Comfort |
+| 19 | Otherwise | Eco (floor heating starts comfort earlier) |
 
-**Someone is home** when any selected person is `home`, or a selected motion sensor saw motion recently. The house only switches to away after nobody has been home for the away delay (default 15 min). Leaving, arriving, going to bed, and changing the heating mode end all manual holds.
+With mould risk, Away and Sleep are raised to Eco.
 
 ## Installation (HACS)
 
@@ -36,91 +58,49 @@ The first matching rule wins:
 2. Download **Room Heating Schedule** and restart Home Assistant.
 3. Settings → Devices & services → **Add integration** → *Room Heating Schedule*.
 
-Manual install: copy `custom_components/room_heating_schedule` into your `/config/custom_components/` and restart.
+The icon shows from Home Assistant 2026.3 on (it ships in the integration's `brand/` folder).
 
 ## Setup
 
-1. **House** (first screen, editable later under *Configure*): alarm entity and which of its states mean away/night, people, motion sensors, outdoor temperature sensor, summer threshold, weekly valve exercise.
-2. **Rooms**: on the integration page press **Add room**. Two pages:
-   - **Basics:** name, **room type** (living room, kitchen, bathroom, bedroom, kids' room, office, hallway, guest room, other) and the Better Thermostat entity.
-   - **Details**, pre-filled for the room type: the comfort times (*Mon–Fri* and *Sat–Sun*, optionally single days), pre-heating, warm-up boost, presence sensors, sleep detection, window and humidity, preset names. The page also shows suggested temperatures for the room type's presets.
-   No helpers are needed. An existing `schedule` helper can still be used instead of the built-in times.
-3. The integration starts in **Dry run** (`switch.<house>_dry_run` on): it calculates everything but never touches a thermostat. Watch each room's *Status* sensor for a day or two, then switch Dry run off.
+1. **House** (editable later under *Configure*): alarm entity, people, motion sensors, outdoor temperature, weather forecast, summer threshold, valve exercise, sidebar panel. Collapsed sections: **Heat source** (type and optional entities for burner, flow, fault, buffer tank, hot water) and **Notifications**.
+2. **Rooms:** press **Add room**.
+   - Page 1: name, room type, Better Thermostat entity, heated by (radiator, wall heating, floor heating).
+   - Page 2, pre-filled for the room type: schedule, pre-heating, warm-up boost; presence, sleep helper, sleep detection; additional floor heating, child locks, owner, sunny room, party room; frost and mould protection; windows and humidity; preset names.
+3. The integration starts in **Dry run**: it calculates everything but touches no thermostat. Watch each room's *Status* for a day, then switch Dry run off.
 
-Schedules are written as `06:00-08:00, 18:30-22:00`. A block past midnight (`23:00-01:00`) is allowed.
+Schedules are written as `06:00-08:00, 18:30-22:00`; a single `-` for a day means no comfort time that day.
 
-### Pre-heating and warm-up boost
+## Dashboard card and panel
 
-With **pre-heat** on, the room learns how long it needs from eco to comfort (sensor *Warm-up time*) and starts that much earlier, so it is warm when the comfort time begins. A **warm-up boost** uses the boost preset for the first minutes, ideal for the bathroom in the morning and after the evening shower.
-
-### Learning (per room, needs a presence sensor)
-
-Select *Learning*: **Off**, **Suggest only** or **Automatic**. The room records per weekday and quarter hour how likely it is used. After two weeks of a weekday the learned plan is shown (suggest) or used instead of the fixed times (automatic). *Adopt learned schedule* copies it into the room's settings. Learning also records typical bedtimes and wake-up times for sleep detection.
-
-### Sleep sensor or helper (per room)
-
-Already know when someone sleeps, e.g. from your own automation that sets a helper? Pick it as **Sleep sensor or helper** in the room's *Presence and sleep* section. While it shows one of the *states that mean "asleep"* (default `on`; for a dropdown helper e.g. `Schlafen`) the room uses its sleep preset. Fixed bedtimes are then ignored. It can be combined with the automatic detection below: the room sleeps if either says so.
-
-### Sleep detection (per room, needs a presence sensor)
-
-*Asleep* turns on when someone is in the room, none of the activity entities (lights, TV, …) is on for 20 minutes, and the time lies within the plausible sleep hours (19:00–11:00 by default). The room then uses its sleep preset; the first light or leaving the room ends it. Switch it with *Sleep detection*. With learning on, the room warms up shortly before the learned wake-up time.
-
-## Dashboard card
-
-The integration ships its own card, no extra download needed. Edit a dashboard → **Add card** → search for **Room Heating**. Without options it shows the heating mode and all rooms:
+**Card:** edit a dashboard → **Add card** → **Room Heating**. Each room shows the temperature, a short status, one hint icon and **− / +**. A change holds for two hours, then the schedule takes over again. Tapping a room opens details (today's plan, Boost, Back to auto, Guests, week schedule).
 
 ```yaml
 type: custom:room-heating-card
 title: Heizung       # optional
 rooms:               # optional: status sensors in the wanted order
   - sensor.bad_status
-  - sensor.wohnzimmer_status
-columns: 2           # optional
-show_house: true     # optional
+columns: 3           # optional
+show_house: true     # optional: heating mode on top
 ```
 
-Each room shows the current and target temperature, why it is where it is, today's plan as a timeline (hatched = pre-heating, dashed = learned suggestion), and buttons for Boost, Back to auto and editing the schedule. It follows your theme's colours. If the card does not appear after updating, reload the browser once (cache).
+**Panel:** *Heating* in the sidebar: all rooms, house status (party, heat source, heat demand, vacation) and the graphical week schedule.
 
-The `room_heating_schedule.set_schedule` action changes a room's times from automations too.
+<p align="center"><img src="images/panel.png" alt="Sidebar panel" width="640"></p>
 
-## Dashboard example with Mushroom cards
+## Actions
 
-```yaml
-type: vertical-stack
-cards:
-  - type: custom:mushroom-select-card
-    entity: select.heizung_heating_mode
-  - type: thermostat
-    entity: climate.thimo
-  - type: custom:mushroom-template-card
-    primary: "{{ states('sensor.thimo_status') | replace('_', ' ') }}"
-    secondary: >-
-      {% set t = states('sensor.thimo_back_to_auto_at') %}
-      {{ 'Automatic again at ' ~ as_timestamp(t) | timestamp_custom('%H:%M') if t not in ['unknown', 'unavailable'] else '' }}
-    icon: mdi:radiator
-  - type: horizontal-stack
-    cards:
-      - type: custom:mushroom-entity-card
-        entity: button.thimo_boost
-        tap_action: { action: toggle }
-      - type: custom:mushroom-entity-card
-        entity: button.thimo_back_to_auto
-        tap_action: { action: toggle }
-```
-
-Tip: put the *Status* sensor on the card with its translated name (it follows your Home Assistant language, German and English included).
+- `room_heating_schedule.set_temperature`: target for all heating surfaces of a room, for a while (default 120 min).
+- `room_heating_schedule.set_schedule`: comfort times of a room (`weekdays`, `weekend`, `mon` … `sun`).
 
 ## Kurz auf Deutsch
 
-- Jeder Raum bekommt ein Gehirn, das genau **ein Preset** von Better Thermostat wählt. Die Temperaturen pflegst du weiter in den Presets, die Integration schlägt pro Raumtyp passende Werte vor.
-- **Raum anlegen:** Name, Raumtyp, Thermostat. Auf der zweiten Seite sind Zeitplan und Einstellungen für den Raumtyp vorausgefüllt (z. B. Bad: Wärmeschub morgens und abends). Keine Helfer nötig.
-- **Vorheizen:** Der Raum lernt seine Aufheizzeit und ist zu Beginn der Komfortzeit warm.
-- **Lernmodus** (Aus / Nur vorschlagen / Automatisch): lernt über den Präsenzmelder, wann der Raum genutzt wird.
-- **Eigener Schlafsensor:** Ein Helfer (z. B. von deiner Automation gesetzt) schaltet den Raum auf Schlafen, auch ein Auswahl-Helfer mit Option „Schlafen“.
-- **Schlaferkennung:** Präsenz + keine Aktivität (Licht, TV) + Schlafzeitfenster = schläft. Ersetzt feste Schlafenszeiten und ist pro Raum schaltbar.
-- **Extras:** Fenster-offen über Temperatursturz, Lüften-Hinweis über Luftfeuchte, Urlaub mit Rückkehrdatum, Ventilschutz im Sommer, Wärmebedarf fürs Haus.
-- **Dashboard:** Karte „Room Heating“ direkt im Kartendialog auswählen.
-- Manuelle Änderungen gelten bis zum nächsten Wechsel im Zeitplan, höchstens die eingestellte Zeit. *Zurück auf Automatik* beendet sie sofort.
+- Jeder Raum wählt genau **ein Preset** von Better Thermostat; Kalibrierung und externer Sensor bleiben in BT. Alles außer Name, Raumtyp und Thermostat ist optional.
+- **Raumtypen** inkl. Keller, Dachboden, Garage füllen Zeitplan und Einstellungen vor und schlagen Temperaturen vor.
+- **Heizflächen:** Heizkörper, Wandheizung, Fußbodenheizung, auch gemischt. Der Boden trägt die Grundlast und startet früher, der Heizkörper übernimmt Spitzen.
+- **Wärmeerzeuger** (nur lesen): Gas, Öl, Pellet, Scheitholz mit Puffer, Wärmepumpe, Fernwärme, Strom. Verhalten passt sich an, Störungen werden gemeldet.
+- **Frostschutz** (wahlweise auch bei Heizung aus und im Sommer), **Schimmelschutz** über den Taupunkt, **Benachrichtigungen**.
+- **Schlaf** über eigenen Helfer, automatische Erkennung oder feste Zeiten; **Zimmer gehört Person**; **Party**, **Gäste**, **Urlaub** mit Rückkehrdatum, **Kindersicherung**.
+- **Karte** für die Familie mit − / + (gilt 2 Stunden) und **Seitenleisten-Panel** mit grafischem Wochenplan.
 - Startet im **Testmodus**: erst beobachten, dann ausschalten.
 
 ## Development

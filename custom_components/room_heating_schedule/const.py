@@ -144,6 +144,9 @@ ROOM_TYPES: Final = [
     "office",
     "hallway",
     "guest",
+    "basement",
+    "attic",
+    "garage",
     "other",
 ]
 
@@ -224,6 +227,36 @@ ROOM_TEMPLATES: Final[dict[str, dict]] = {
         CONF_COMFORT_NEEDS_PRESENCE: True,
         CONF_SLEEP_DETECTION: True,
     },
+    "basement": {
+        "temps": (18.0, 12.0, 12.0, 10.0, 20.0),
+        CONF_PLAN_WEEKDAYS: "",
+        CONF_PLAN_WEEKEND: "",
+        CONF_PREHEAT: False,
+        CONF_START_BOOST: 0,
+        CONF_COMFORT_NEEDS_PRESENCE: True,
+        CONF_SLEEP_DETECTION: False,
+        "frost": 5.0,
+    },
+    "attic": {
+        "temps": (18.0, 12.0, 12.0, 10.0, 20.0),
+        CONF_PLAN_WEEKDAYS: "",
+        CONF_PLAN_WEEKEND: "",
+        CONF_PREHEAT: False,
+        CONF_START_BOOST: 0,
+        CONF_COMFORT_NEEDS_PRESENCE: True,
+        CONF_SLEEP_DETECTION: False,
+        "frost": 5.0,
+    },
+    "garage": {
+        "temps": (12.0, 8.0, 8.0, 6.0, 15.0),
+        CONF_PLAN_WEEKDAYS: "",
+        CONF_PLAN_WEEKEND: "",
+        CONF_PREHEAT: False,
+        CONF_START_BOOST: 0,
+        CONF_COMFORT_NEEDS_PRESENCE: True,
+        CONF_SLEEP_DETECTION: False,
+        "frost": 3.0,
+    },
     "other": {
         "temps": (20.0, 17.0, 17.0, 16.0, 22.0),
         CONF_PLAN_WEEKDAYS: "06:00-22:00",
@@ -234,6 +267,87 @@ ROOM_TEMPLATES: Final[dict[str, dict]] = {
         CONF_SLEEP_DETECTION: False,
     },
 }
+
+# ---------------------------------------------------------------- v0.3
+# Heating surfaces in a room (all through Better Thermostat)
+CONF_HEATING_TYPE: Final = "heating_type"
+CONF_SURFACES_SECTION: Final = "surfaces"
+HEATING_TYPES: Final = ["radiator", "wall", "floor"]
+CONF_FLOOR_CLIMATES: Final = "floor_climates"
+CONF_FLOOR_LEAD: Final = "floor_lead"
+DEFAULT_FLOOR_LEAD: Final = 120  # minutes
+CONF_CHILD_LOCKS: Final = "child_locks"
+CONF_OWNERS: Final = "owners"
+OWNER_AWAY_DELAY: Final = timedelta(minutes=15)
+CONF_SUN_EXPOSED: Final = "sun_exposed"
+CONF_PARTY_ROOM: Final = "party_room"
+
+# Frost and mould protection
+CONF_PROTECTION_SECTION: Final = "protection"
+CONF_FROST_TEMP: Final = "frost_temp"  # 0 = off
+CONF_FROST_WHEN_OFF: Final = "frost_when_off"
+CONF_MOULD_PROTECTION: Final = "mould_protection"
+FROST_HYSTERESIS: Final = 1.0  # K
+MOULD_MARGIN: Final = 3.0  # K between room temperature and dew point
+
+# Heat source (read only, never controlled)
+CONF_HEAT_SOURCE: Final = "heat_source"
+HEAT_SOURCES: Final = [
+    "none",
+    "gas",
+    "oil",
+    "pellet",
+    "wood",
+    "heat_pump",
+    "district",
+    "electric",
+]
+CONF_SOURCE_SECTION: Final = "source"
+CONF_SOURCE_ACTIVE: Final = "source_active"
+CONF_SOURCE_FLOW: Final = "source_flow_temp"
+CONF_SOURCE_FAULT: Final = "source_fault"
+CONF_SOURCE_BUFFER: Final = "source_buffer_temp"
+CONF_SOURCE_BUFFER_MIN: Final = "source_buffer_min"
+CONF_SOURCE_DHW: Final = "source_dhw_temp"
+DEFAULT_BUFFER_MIN: Final = 45.0
+# How much longer pre-heating takes with each heat source.
+SOURCE_LEAD_FACTOR: Final = {
+    "pellet": 1.3,
+    "wood": 1.2,
+    "heat_pump": 1.5,
+}
+# Sources that should not get short boost peaks from schedules.
+SOURCE_NO_START_BOOST: Final = {"heat_pump"}
+
+# Weather forecast
+CONF_WEATHER: Final = "weather_entity"
+FORECAST_INTERVAL: Final = timedelta(minutes=30)
+
+# Notifications
+CONF_NOTIFY_SECTION: Final = "notifications"
+CONF_NOTIFY_TARGETS: Final = "notify_entities"
+CONF_NOTIFY_EVENTS: Final = "notify_events"
+CONF_NOTIFY_PERSISTENT: Final = "notify_persistent"
+CONF_WINDOW_ALERT: Final = "window_alert_minutes"
+NOTIFY_EVENTS: Final = [
+    "window_open",
+    "not_warming",
+    "offline",
+    "battery",
+    "source_fault",
+    "frost",
+]
+DEFAULT_WINDOW_ALERT: Final = 30
+NOT_WARMING_AFTER: Final = timedelta(hours=3)
+OFFLINE_AFTER: Final = timedelta(minutes=30)
+BATTERY_LOW: Final = 15  # %
+
+# House-wide extras
+CONF_SHOW_PANEL: Final = "show_panel"
+PANEL_URL: Final = "room-heating"
+PARTY_END_HOUR: Final = 2  # party lasts until 02:00
+DEFAULT_TEMP_HOLD: Final = 120  # minutes for -/+ on the card
+SERVICE_SET_TEMPERATURE: Final = "set_temperature"
 
 CARD_URL: Final = "/room_heating_schedule/room-heating-card.js"
 SERVICE_SET_SCHEDULE: Final = "set_schedule"

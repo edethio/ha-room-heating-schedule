@@ -40,17 +40,31 @@ from .const import (
     CONF_AWAY_DELAY,
     CONF_BEDTIME,
     CONF_BOOST_MINUTES,
+    CONF_CHILD_LOCKS,
     CONF_CLIMATE,
     CONF_CLIMATE_SECTION,
     CONF_COMFORT_NEEDS_PRESENCE,
+    CONF_FLOOR_CLIMATES,
+    CONF_FLOOR_LEAD,
+    CONF_FROST_TEMP,
+    CONF_FROST_WHEN_OFF,
+    CONF_HEAT_SOURCE,
+    CONF_HEATING_TYPE,
     CONF_HUMIDITY_LIMIT,
     CONF_HUMIDITY_SENSOR,
     CONF_MAX_HOLD,
     CONF_MOTION_SENSORS,
     CONF_MOTION_WINDOW,
+    CONF_MOULD_PROTECTION,
+    CONF_NOTIFY_EVENTS,
+    CONF_NOTIFY_PERSISTENT,
+    CONF_NOTIFY_SECTION,
+    CONF_NOTIFY_TARGETS,
     CONF_OCCUPANCY_SENSORS,
     CONF_OCCUPANCY_TIMEOUT,
     CONF_OUTDOOR_SENSOR,
+    CONF_OWNERS,
+    CONF_PARTY_ROOM,
     CONF_PERSONS,
     CONF_PLAN,
     CONF_PLAN_DAYS,
@@ -64,19 +78,32 @@ from .const import (
     CONF_PRESET_ECO,
     CONF_PRESET_SLEEP,
     CONF_PRESETS,
+    CONF_PROTECTION_SECTION,
     CONF_ROOM_TYPE,
     CONF_SCHEDULE,
+    CONF_SHOW_PANEL,
     CONF_SLEEP_DELAY,
     CONF_SLEEP_DETECTION,
     CONF_SLEEP_EARLIEST,
     CONF_SLEEP_ENTITY,
     CONF_SLEEP_LATEST,
     CONF_SLEEP_STATES,
+    CONF_SOURCE_ACTIVE,
+    CONF_SOURCE_BUFFER,
+    CONF_SOURCE_BUFFER_MIN,
+    CONF_SOURCE_DHW,
+    CONF_SOURCE_FAULT,
+    CONF_SOURCE_FLOW,
+    CONF_SOURCE_SECTION,
     CONF_START_BOOST,
     CONF_SUMMER_HYSTERESIS,
     CONF_SUMMER_THRESHOLD,
+    CONF_SUN_EXPOSED,
+    CONF_SURFACES_SECTION,
     CONF_VALVE_EXERCISE,
     CONF_WAKEUP,
+    CONF_WEATHER,
+    CONF_WINDOW_ALERT,
     CONF_WINDOW_DROP,
     CONF_WINDOW_SENSORS,
     DAY_KEYS,
@@ -84,6 +111,8 @@ from .const import (
     DEFAULT_ALARM_NIGHT_STATES,
     DEFAULT_AWAY_DELAY,
     DEFAULT_BOOST_MINUTES,
+    DEFAULT_BUFFER_MIN,
+    DEFAULT_FLOOR_LEAD,
     DEFAULT_HUMIDITY_LIMIT,
     DEFAULT_MAX_HOLD,
     DEFAULT_MOTION_WINDOW,
@@ -94,7 +123,11 @@ from .const import (
     DEFAULT_SLEEP_LATEST,
     DEFAULT_SUMMER_HYSTERESIS,
     DEFAULT_SUMMER_THRESHOLD,
+    DEFAULT_WINDOW_ALERT,
     DOMAIN,
+    HEAT_SOURCES,
+    HEATING_TYPES,
+    NOTIFY_EVENTS,
     ROOM_TEMPLATES,
     ROOM_TYPES,
     SUBENTRY_ROOM,
@@ -118,44 +151,144 @@ def _number(
     )
 
 
-def _house_schema() -> vol.Schema:
+_HOUSE_SECTIONS: dict[str, tuple[str, ...]] = {
+    CONF_SOURCE_SECTION: (
+        CONF_HEAT_SOURCE,
+        CONF_SOURCE_ACTIVE,
+        CONF_SOURCE_FLOW,
+        CONF_SOURCE_FAULT,
+        CONF_SOURCE_BUFFER,
+        CONF_SOURCE_BUFFER_MIN,
+        CONF_SOURCE_DHW,
+    ),
+    CONF_NOTIFY_SECTION: (
+        CONF_NOTIFY_TARGETS,
+        CONF_NOTIFY_EVENTS,
+        CONF_NOTIFY_PERSISTENT,
+        CONF_WINDOW_ALERT,
+    ),
+}
+
+
+def _house_schema(v: dict[str, Any] | None = None) -> vol.Schema:
+    """House settings; ``v`` holds the current values for pre-filling."""
+    v = v or {}
+    source = vol.Schema(
+        {
+            vol.Optional(CONF_HEAT_SOURCE, default=v.get(CONF_HEAT_SOURCE, "none")): (
+                SelectSelector(
+                    SelectSelectorConfig(
+                        options=HEAT_SOURCES,
+                        translation_key="heat_source",
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                )
+            ),
+            _opt(CONF_SOURCE_ACTIVE, v): EntitySelector(
+                EntitySelectorConfig(domain=["binary_sensor", "sensor", "switch"])
+            ),
+            _opt(CONF_SOURCE_FLOW, v): EntitySelector(
+                EntitySelectorConfig(domain="sensor", device_class="temperature")
+            ),
+            _opt(CONF_SOURCE_FAULT, v): EntitySelector(
+                EntitySelectorConfig(domain=["binary_sensor", "sensor"])
+            ),
+            _opt(CONF_SOURCE_BUFFER, v): EntitySelector(
+                EntitySelectorConfig(domain="sensor", device_class="temperature")
+            ),
+            vol.Optional(
+                CONF_SOURCE_BUFFER_MIN,
+                default=v.get(CONF_SOURCE_BUFFER_MIN, DEFAULT_BUFFER_MIN),
+            ): _number(20, 80, 1, "°C"),
+            _opt(CONF_SOURCE_DHW, v): EntitySelector(
+                EntitySelectorConfig(domain="sensor", device_class="temperature")
+            ),
+        }
+    )
+    notify = vol.Schema(
+        {
+            _opt(CONF_NOTIFY_TARGETS, v): EntitySelector(
+                EntitySelectorConfig(domain="notify", multiple=True)
+            ),
+            vol.Optional(
+                CONF_NOTIFY_EVENTS, default=list(v.get(CONF_NOTIFY_EVENTS, NOTIFY_EVENTS))
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=NOTIFY_EVENTS,
+                    multiple=True,
+                    translation_key="notify_event",
+                    mode=SelectSelectorMode.LIST,
+                )
+            ),
+            vol.Optional(
+                CONF_NOTIFY_PERSISTENT, default=bool(v.get(CONF_NOTIFY_PERSISTENT, True))
+            ): BooleanSelector(),
+            vol.Optional(
+                CONF_WINDOW_ALERT, default=v.get(CONF_WINDOW_ALERT, DEFAULT_WINDOW_ALERT)
+            ): _number(5, 240, 5, "min"),
+        }
+    )
     return vol.Schema(
         {
-            vol.Optional(CONF_ALARM_ENTITY): EntitySelector(
+            _opt(CONF_ALARM_ENTITY, v): EntitySelector(
                 EntitySelectorConfig(
                     domain=["alarm_control_panel", "input_select", "select", "sensor"]
                 )
             ),
             vol.Optional(
-                CONF_ALARM_AWAY_STATES, default=DEFAULT_ALARM_AWAY_STATES
+                CONF_ALARM_AWAY_STATES,
+                default=list(v.get(CONF_ALARM_AWAY_STATES, DEFAULT_ALARM_AWAY_STATES)),
             ): TextSelector(TextSelectorConfig(multiple=True)),
             vol.Optional(
-                CONF_ALARM_NIGHT_STATES, default=DEFAULT_ALARM_NIGHT_STATES
+                CONF_ALARM_NIGHT_STATES,
+                default=list(v.get(CONF_ALARM_NIGHT_STATES, DEFAULT_ALARM_NIGHT_STATES)),
             ): TextSelector(TextSelectorConfig(multiple=True)),
-            vol.Optional(CONF_PERSONS): EntitySelector(
+            _opt(CONF_PERSONS, v): EntitySelector(
                 EntitySelectorConfig(domain="person", multiple=True)
             ),
-            vol.Optional(CONF_MOTION_SENSORS): EntitySelector(
+            _opt(CONF_MOTION_SENSORS, v): EntitySelector(
                 EntitySelectorConfig(domain="binary_sensor", multiple=True)
             ),
-            vol.Optional(CONF_MOTION_WINDOW, default=DEFAULT_MOTION_WINDOW): _number(
-                5, 240, 5, "min"
-            ),
-            vol.Optional(CONF_AWAY_DELAY, default=DEFAULT_AWAY_DELAY): _number(
-                0, 120, 1, "min"
-            ),
-            vol.Optional(CONF_OUTDOOR_SENSOR): EntitySelector(
+            vol.Optional(
+                CONF_MOTION_WINDOW, default=v.get(CONF_MOTION_WINDOW, DEFAULT_MOTION_WINDOW)
+            ): _number(5, 240, 5, "min"),
+            vol.Optional(
+                CONF_AWAY_DELAY, default=v.get(CONF_AWAY_DELAY, DEFAULT_AWAY_DELAY)
+            ): _number(0, 120, 1, "min"),
+            _opt(CONF_OUTDOOR_SENSOR, v): EntitySelector(
                 EntitySelectorConfig(domain="sensor", device_class="temperature")
             ),
+            _opt(CONF_WEATHER, v): EntitySelector(EntitySelectorConfig(domain="weather")),
             vol.Optional(
-                CONF_SUMMER_THRESHOLD, default=DEFAULT_SUMMER_THRESHOLD
+                CONF_SUMMER_THRESHOLD,
+                default=v.get(CONF_SUMMER_THRESHOLD, DEFAULT_SUMMER_THRESHOLD),
             ): _number(5, 25, 0.5, "°C"),
             vol.Optional(
-                CONF_SUMMER_HYSTERESIS, default=DEFAULT_SUMMER_HYSTERESIS
+                CONF_SUMMER_HYSTERESIS,
+                default=v.get(CONF_SUMMER_HYSTERESIS, DEFAULT_SUMMER_HYSTERESIS),
             ): _number(0, 5, 0.5, "K"),
-            vol.Optional(CONF_VALVE_EXERCISE, default=False): BooleanSelector(),
+            vol.Optional(
+                CONF_VALVE_EXERCISE, default=bool(v.get(CONF_VALVE_EXERCISE, False))
+            ): BooleanSelector(),
+            vol.Optional(
+                CONF_SHOW_PANEL, default=bool(v.get(CONF_SHOW_PANEL, True))
+            ): BooleanSelector(),
+            vol.Required(CONF_SOURCE_SECTION): section(source, {"collapsed": True}),
+            vol.Required(CONF_NOTIFY_SECTION): section(notify, {"collapsed": True}),
         }
     )
+
+
+def _flatten_house(user_input: dict[str, Any]) -> dict[str, Any]:
+    data = {k: v for k, v in user_input.items() if k not in _HOUSE_SECTIONS}
+    for sec, fields in _HOUSE_SECTIONS.items():
+        values = user_input.get(sec) or {}
+        for key in fields:
+            if key in values and values[key] not in (None, "", []):
+                data[key] = values[key]
+            elif key == CONF_NOTIFY_EVENTS and key in values:
+                data[key] = []  # every notification switched off
+    return data
 
 
 # Which section each room field lives in. Everything is stored flat in the
@@ -181,6 +314,19 @@ _SECTION_FIELDS: dict[str, tuple[str, ...]] = {
         CONF_SLEEP_LATEST,
         CONF_BEDTIME,
         CONF_WAKEUP,
+    ),
+    CONF_SURFACES_SECTION: (
+        CONF_FLOOR_CLIMATES,
+        CONF_FLOOR_LEAD,
+        CONF_CHILD_LOCKS,
+        CONF_OWNERS,
+        CONF_SUN_EXPOSED,
+        CONF_PARTY_ROOM,
+    ),
+    CONF_PROTECTION_SECTION: (
+        CONF_FROST_TEMP,
+        CONF_FROST_WHEN_OFF,
+        CONF_MOULD_PROTECTION,
     ),
     CONF_CLIMATE_SECTION: (
         CONF_WINDOW_SENSORS,
@@ -214,6 +360,13 @@ def _basics_schema() -> vol.Schema:
             vol.Required(CONF_CLIMATE): EntitySelector(
                 EntitySelectorConfig(domain="climate")
             ),
+            vol.Required(CONF_HEATING_TYPE, default="radiator"): SelectSelector(
+                SelectSelectorConfig(
+                    options=HEATING_TYPES,
+                    translation_key="heating_type",
+                    mode=SelectSelectorMode.LIST,
+                )
+            ),
         }
     )
 
@@ -236,6 +389,12 @@ def template_values(room_type: str) -> dict[str, Any]:
         CONF_WINDOW_DROP: False,
         CONF_MAX_HOLD: DEFAULT_MAX_HOLD,
         CONF_BOOST_MINUTES: DEFAULT_BOOST_MINUTES,
+        CONF_FLOOR_LEAD: DEFAULT_FLOOR_LEAD,
+        CONF_FROST_TEMP: tpl.get("frost", 0.0),
+        CONF_FROST_WHEN_OFF: True,
+        CONF_MOULD_PROTECTION: True,
+        CONF_PARTY_ROOM: room_type in ("living", "kitchen"),
+        CONF_SUN_EXPOSED: False,
         CONF_PRESETS: dict(DEFAULT_PRESETS),
         CONF_PLAN_DAYS: {},
     }
@@ -251,6 +410,9 @@ def _opt(key: str, values: dict[str, Any]) -> vol.Optional:
 
 def _details_schema(v: dict[str, Any]) -> vol.Schema:
     binary = EntitySelector(EntitySelectorConfig(domain="binary_sensor", multiple=True))
+    presence_entities = EntitySelector(
+        EntitySelectorConfig(domain=["binary_sensor", "input_boolean"], multiple=True)
+    )
     plan = vol.Schema(
         {
             _opt(CONF_PLAN_WEEKDAYS, v): TextSelector(),
@@ -268,7 +430,7 @@ def _details_schema(v: dict[str, Any]) -> vol.Schema:
     days = vol.Schema({_opt(key, days_values): TextSelector() for key in DAY_KEYS})
     presence = vol.Schema(
         {
-            _opt(CONF_OCCUPANCY_SENSORS, v): binary,
+            _opt(CONF_OCCUPANCY_SENSORS, v): presence_entities,
             vol.Optional(
                 CONF_OCCUPANCY_TIMEOUT,
                 default=v.get(CONF_OCCUPANCY_TIMEOUT, DEFAULT_OCCUPANCY_TIMEOUT),
@@ -305,6 +467,41 @@ def _details_schema(v: dict[str, Any]) -> vol.Schema:
             ): TimeSelector(),
             _opt(CONF_BEDTIME, v): TimeSelector(),
             _opt(CONF_WAKEUP, v): TimeSelector(),
+        }
+    )
+    surfaces = vol.Schema(
+        {
+            _opt(CONF_FLOOR_CLIMATES, v): EntitySelector(
+                EntitySelectorConfig(domain="climate", multiple=True)
+            ),
+            vol.Optional(
+                CONF_FLOOR_LEAD, default=v.get(CONF_FLOOR_LEAD, DEFAULT_FLOOR_LEAD)
+            ): _number(15, 360, 15, "min"),
+            _opt(CONF_CHILD_LOCKS, v): EntitySelector(
+                EntitySelectorConfig(domain=["switch", "lock"], multiple=True)
+            ),
+            _opt(CONF_OWNERS, v): EntitySelector(
+                EntitySelectorConfig(domain=["person", "device_tracker"], multiple=True)
+            ),
+            vol.Optional(CONF_SUN_EXPOSED, default=bool(v.get(CONF_SUN_EXPOSED))): (
+                BooleanSelector()
+            ),
+            vol.Optional(CONF_PARTY_ROOM, default=bool(v.get(CONF_PARTY_ROOM))): (
+                BooleanSelector()
+            ),
+        }
+    )
+    protection = vol.Schema(
+        {
+            vol.Optional(
+                CONF_FROST_TEMP, default=float(v.get(CONF_FROST_TEMP, 0) or 0)
+            ): _number(0, 15, 0.5, "°C"),
+            vol.Optional(
+                CONF_FROST_WHEN_OFF, default=bool(v.get(CONF_FROST_WHEN_OFF, True))
+            ): BooleanSelector(),
+            vol.Optional(
+                CONF_MOULD_PROTECTION, default=bool(v.get(CONF_MOULD_PROTECTION, True))
+            ): BooleanSelector(),
         }
     )
     extras = vol.Schema(
@@ -344,6 +541,8 @@ def _details_schema(v: dict[str, Any]) -> vol.Schema:
             vol.Required(CONF_PLAN): section(plan, {"collapsed": False}),
             vol.Required(CONF_PLAN_DAYS): section(days, {"collapsed": True}),
             vol.Required(CONF_PRESENCE): section(presence, {"collapsed": False}),
+            vol.Required(CONF_SURFACES_SECTION): section(surfaces, {"collapsed": True}),
+            vol.Required(CONF_PROTECTION_SECTION): section(protection, {"collapsed": True}),
             vol.Required(CONF_CLIMATE_SECTION): section(extras, {"collapsed": True}),
             vol.Required(CONF_ADVANCED): section(advanced, {"collapsed": True}),
             vol.Required(CONF_PRESETS): section(presets, {"collapsed": True}),
@@ -396,7 +595,7 @@ class RoomHeatingConfigFlow(ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured()
         if user_input is not None:
             title = user_input.pop(CONF_NAME, DEFAULT_TITLE) or DEFAULT_TITLE
-            return self.async_create_entry(title=title, data=user_input)
+            return self.async_create_entry(title=title, data=_flatten_house(user_input))
 
         schema = vol.Schema(
             {vol.Required(CONF_NAME, default=DEFAULT_TITLE): TextSelector()}
@@ -423,12 +622,9 @@ class HouseOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            return self.async_create_entry(data=_flatten_house(user_input))
         current = dict(self.config_entry.options or self.config_entry.data)
-        return self.async_show_form(
-            step_id="init",
-            data_schema=self.add_suggested_values_to_schema(_house_schema(), current),
-        )
+        return self.async_show_form(step_id="init", data_schema=_house_schema(current))
 
 
 class RoomSubentryFlow(ConfigSubentryFlow):
@@ -481,6 +677,9 @@ class RoomSubentryFlow(ConfigSubentryFlow):
                             CONF_ACTIVITY_ENTITIES,
                             CONF_SLEEP_ENTITY,
                             CONF_SLEEP_STATES,
+                            CONF_FLOOR_CLIMATES,
+                            CONF_CHILD_LOCKS,
+                            CONF_OWNERS,
                             CONF_HUMIDITY_SENSOR,
                             CONF_SCHEDULE,
                             CONF_BEDTIME,
@@ -495,6 +694,7 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             CONF_NAME: subentry.title,
             CONF_ROOM_TYPE: current.get(CONF_ROOM_TYPE, "other"),
             CONF_CLIMATE: current.get(CONF_CLIMATE),
+            CONF_HEATING_TYPE: current.get(CONF_HEATING_TYPE, "radiator"),
         }
         return self.async_show_form(
             step_id="reconfigure",
@@ -517,6 +717,7 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             else:
                 data[CONF_ROOM_TYPE] = self._basics[CONF_ROOM_TYPE]
                 data[CONF_CLIMATE] = self._basics[CONF_CLIMATE]
+                data[CONF_HEATING_TYPE] = self._basics.get(CONF_HEATING_TYPE, "radiator")
                 title = self._basics[CONF_NAME]
                 if self._subentry_id is not None:
                     return self.async_update_and_abort(

@@ -15,6 +15,9 @@ DAY_MINUTES = 24 * 60
 SLOT_MINUTES = 15
 SLOTS_PER_DAY = DAY_MINUTES // SLOT_MINUTES
 
+# A single dash as a day override means "no comfort time on this day".
+NO_COMFORT = "-"
+
 _BLOCK_RE = re.compile(r"^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$")
 
 
@@ -27,7 +30,7 @@ def parse_blocks(text: str | None) -> list[Block]:
     midnight is taken as early morning of the same weekday, which matches how
     people read a weekly plan). Raises ValueError on bad input.
     """
-    if not text or not str(text).strip():
+    if not text or not str(text).strip() or str(text).strip() == NO_COMFORT:
         return []
     blocks: list[Block] = []
     for part in re.split(r"[,;\n]+", str(text)):

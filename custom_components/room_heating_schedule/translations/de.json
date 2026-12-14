@@ -19,7 +19,9 @@
           "outdoor_sensor": "Außentemperatur",
           "summer_threshold": "Heizung aus ab 24-h-Mittel von",
           "summer_hysteresis": "Heizung wieder an unter Grenze minus",
-          "valve_exercise": "Ventilschutz im Sommer (wöchentlich)"
+          "valve_exercise": "Ventilschutz im Sommer (wöchentlich)",
+          "weather_entity": "Wettervorhersage",
+          "show_panel": "„Heizung“ in der Seitenleiste zeigen"
         },
         "data_description": {
           "alarm_entity": "Alarmzentrale oder eine beliebige Entität, deren Zustand away/night/home anzeigt.",
@@ -28,7 +30,39 @@
           "persons": "Zu Hause, sobald eine davon zu Hause ist.",
           "motion_sensors": "Kürzliche Bewegung zählt auch als „jemand zu Hause“ (Gäste, Personen ohne App).",
           "outdoor_sensor": "Leer lassen, um ganzjährig zu heizen.",
+          "weather_entity": "Optional. Bei kalter Vorhersage wird früher vorgeheizt; sonnige Räume lassen es bei angesagter Sonne weg.",
+          "show_panel": "Eine Seite mit allen Räumen und dem grafischen Wochenplan.",
           "valve_exercise": "Außerhalb der Heizperiode öffnet jeder Raum montags um 11:00 Uhr für 5 Minuten das Ventil, damit es nicht festsitzt."
+        },
+        "sections": {
+          "source": {
+            "name": "Wärmeerzeuger (nur lesen)",
+            "description": "Die Integration steuert den Kessel nie. Sie liest ihn und passt sich an: Wärmepumpen bekommen sanfteres, längeres Vorheizen ohne Boost-Spitzen, Pellet und Holz starten früher, ein kalter Puffer stoppt das Vorheizen.",
+            "data": {
+              "heat_source": "Art",
+              "source_active": "Brenner / Verdichter läuft",
+              "source_flow_temp": "Vorlauftemperatur",
+              "source_fault": "Störung",
+              "source_buffer_temp": "Puffertemperatur",
+              "source_buffer_min": "Puffer nutzbar ab",
+              "source_dhw_temp": "Warmwassertemperatur"
+            },
+            "data_description": {
+              "source_fault": "binary_sensor an, oder ein Sensor mit Fehlertext/-code (alles außer off/ok/0)."
+            }
+          },
+          "notifications": {
+            "name": "Benachrichtigungen",
+            "data": {
+              "notify_entities": "Senden an",
+              "notify_events": "Melden",
+              "notify_persistent": "Auch in Home Assistant anzeigen",
+              "window_alert_minutes": "Fenster-Hinweis nach"
+            },
+            "data_description": {
+              "notify_entities": "Notify-Entitäten, z. B. dein Handy. Leer lassen für Hinweise nur in Home Assistant."
+            }
+          }
         }
       }
     }
@@ -48,7 +82,9 @@
           "outdoor_sensor": "Außentemperatur",
           "summer_threshold": "Heizung aus ab 24-h-Mittel von",
           "summer_hysteresis": "Heizung wieder an unter Grenze minus",
-          "valve_exercise": "Ventilschutz im Sommer (wöchentlich)"
+          "valve_exercise": "Ventilschutz im Sommer (wöchentlich)",
+          "weather_entity": "Wettervorhersage",
+          "show_panel": "„Heizung“ in der Seitenleiste zeigen"
         },
         "data_description": {
           "alarm_entity": "Alarmzentrale oder eine beliebige Entität, deren Zustand away/night/home anzeigt.",
@@ -57,7 +93,39 @@
           "persons": "Zu Hause, sobald eine davon zu Hause ist.",
           "motion_sensors": "Kürzliche Bewegung zählt auch als „jemand zu Hause“ (Gäste, Personen ohne App).",
           "outdoor_sensor": "Leer lassen, um ganzjährig zu heizen.",
+          "weather_entity": "Optional. Bei kalter Vorhersage wird früher vorgeheizt; sonnige Räume lassen es bei angesagter Sonne weg.",
+          "show_panel": "Eine Seite mit allen Räumen und dem grafischen Wochenplan.",
           "valve_exercise": "Außerhalb der Heizperiode öffnet jeder Raum montags um 11:00 Uhr für 5 Minuten das Ventil, damit es nicht festsitzt."
+        },
+        "sections": {
+          "source": {
+            "name": "Wärmeerzeuger (nur lesen)",
+            "description": "Die Integration steuert den Kessel nie. Sie liest ihn und passt sich an: Wärmepumpen bekommen sanfteres, längeres Vorheizen ohne Boost-Spitzen, Pellet und Holz starten früher, ein kalter Puffer stoppt das Vorheizen.",
+            "data": {
+              "heat_source": "Art",
+              "source_active": "Brenner / Verdichter läuft",
+              "source_flow_temp": "Vorlauftemperatur",
+              "source_fault": "Störung",
+              "source_buffer_temp": "Puffertemperatur",
+              "source_buffer_min": "Puffer nutzbar ab",
+              "source_dhw_temp": "Warmwassertemperatur"
+            },
+            "data_description": {
+              "source_fault": "binary_sensor an, oder ein Sensor mit Fehlertext/-code (alles außer off/ok/0)."
+            }
+          },
+          "notifications": {
+            "name": "Benachrichtigungen",
+            "data": {
+              "notify_entities": "Senden an",
+              "notify_events": "Melden",
+              "notify_persistent": "Auch in Home Assistant anzeigen",
+              "window_alert_minutes": "Fenster-Hinweis nach"
+            },
+            "data_description": {
+              "notify_entities": "Notify-Entitäten, z. B. dein Handy. Leer lassen für Hinweise nur in Home Assistant."
+            }
+          }
         }
       }
     }
@@ -82,9 +150,11 @@
           "data": {
             "name": "Raumname",
             "room_type": "Raumtyp",
-            "climate_entity": "Thermostat (Better Thermostat)"
+            "climate_entity": "Thermostat (Better Thermostat)",
+            "heating_type": "Beheizt durch"
           },
           "data_description": {
+            "heating_type": "Fußbodenheizung ist träge: keine Boost-Spitzen, früheres Vorheizen. Eine zusätzliche Fußbodenheizung trägst du auf der nächsten Seite ein.",
             "room_type": "Füllt auf der nächsten Seite passende Zeiten und Einstellungen vor und schlägt Temperaturen für die Presets vor."
           }
         },
@@ -94,9 +164,11 @@
           "data": {
             "name": "Raumname",
             "room_type": "Raumtyp",
-            "climate_entity": "Thermostat (Better Thermostat)"
+            "climate_entity": "Thermostat (Better Thermostat)",
+            "heating_type": "Beheizt durch"
           },
           "data_description": {
+            "heating_type": "Fußbodenheizung ist träge: keine Boost-Spitzen, früheres Vorheizen. Eine zusätzliche Fußbodenheizung trägst du auf der nächsten Seite ein.",
             "room_type": "Füllt auf der nächsten Seite passende Zeiten und Einstellungen vor und schlägt Temperaturen für die Presets vor."
           }
         },
@@ -150,12 +222,43 @@
                 "wakeup": "Feste Aufstehzeit (ohne Erkennung)"
               },
               "data_description": {
-                "occupancy_sensors": "Nötig für Lernen und Schlaferkennung. mmWave-Sensoren funktionieren am besten.",
+                "occupancy_sensors": "Präsenzsensoren oder Helfer (z. B. aus deiner eigenen Erkennung). Nötig für Lernen und Schlaferkennung.",
                 "comfort_needs_presence": "Aus für Bad und Schlafzimmer: Die sollen warm sein, bevor du reinkommst.",
                 "sleep_entity": "Z. B. ein input_boolean, den deine eigene Automation einschaltet. Solange er einen der Zustände darunter zeigt, nutzt der Raum sein Schlaf-Preset; feste Schlafenszeiten werden dann ignoriert.",
                 "sleep_states": "Standard „on“. Bei einem Auswahl-Helfer die Option eintragen, z. B. „Schlafen“. Groß-/Kleinschreibung egal.",
                 "sleep_detection": "Schläft = jemand im Raum, keine Aktivität, innerhalb der Schlafzeiten. Ersetzt die feste Schlafenszeit.",
                 "activity_entities": "Solange eines davon an ist (oder spielt), schläft hier niemand."
+              }
+            },
+            "surfaces": {
+              "name": "Heizflächen und Personen",
+              "data": {
+                "floor_climates": "Zusätzliche Fußbodenheizung (Better Thermostat)",
+                "floor_lead": "Fußbodenheizung startet früher um",
+                "child_locks": "Kindersicherungs-Entitäten",
+                "owners": "Zimmer gehört",
+                "sun_exposed": "Sonniger Raum (Südseite)",
+                "party_room": "Party-Raum"
+              },
+              "data_description": {
+                "floor_climates": "Mit Fußboden und Heizkörper trägt der Boden die Grundlast und startet früh, der Heizkörper übernimmt Spitzen und Boost.",
+                "child_locks": "Die Kindersicherungs-Schalter der Thermostate (z. B. aus Better Thermostat oder dem TRV). Ein Schalter für alle.",
+                "owners": "Sind alle davon weg, geht nur dieses Zimmer auf Eco, auch wenn andere zu Hause sind.",
+                "sun_exposed": "Braucht eine Wettervorhersage: kein Vorheizen, wenn Sonne angesagt ist.",
+                "party_room": "Bleibt komfortabel, solange der Party-Schalter des Hauses an ist."
+              }
+            },
+            "protection": {
+              "name": "Frost- und Schimmelschutz",
+              "data": {
+                "frost_temp": "Nie unter",
+                "frost_when_off": "Auch bei Heizung aus und im Sommer",
+                "mould_protection": "Schimmelschutz über den Taupunkt"
+              },
+              "data_description": {
+                "frost_temp": "0 = aus. Für Keller, Dachboden, Garage. Der Raum heizt auf diesen Wert plus 1 K.",
+                "frost_when_off": "Aus: Bei Heizung aus (oder im Sommer) darf der Raum kälter werden.",
+                "mould_protection": "Braucht einen Feuchtesensor. Ist die Luft nah am Taupunkt, werden Abwesend und Schlafen auf Eco angehoben und „Lüften“ geht an."
               }
             },
             "climate_extras": {
@@ -209,14 +312,64 @@
         "office": "Büro",
         "hallway": "Flur",
         "guest": "Gästezimmer",
+        "basement": "Keller",
+        "attic": "Dachboden",
+        "garage": "Garage",
         "other": "Sonstiges"
+      }
+    },
+    "heating_type": {
+      "options": {
+        "radiator": "Heizkörper",
+        "wall": "Wandheizung",
+        "floor": "Fußbodenheizung"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "none": "Nicht angegeben",
+        "gas": "Gas",
+        "oil": "Öl",
+        "pellet": "Pellets",
+        "wood": "Scheitholz (Puffer)",
+        "heat_pump": "Wärmepumpe",
+        "district": "Fernwärme",
+        "electric": "Elektrisch"
+      }
+    },
+    "notify_event": {
+      "options": {
+        "window_open": "Fenster zu lange offen",
+        "not_warming": "Raum wird nicht warm",
+        "offline": "Thermostat nicht erreichbar",
+        "battery": "Batterie schwach",
+        "source_fault": "Störung Wärmeerzeuger",
+        "frost": "Frostschutz aktiv"
       }
     }
   },
   "services": {
+    "set_temperature": {
+      "name": "Raumtemperatur vorübergehend setzen",
+      "description": "Setzt das Ziel aller Heizflächen eines Raums; danach übernimmt wieder die Automatik.",
+      "fields": {
+        "entity_id": {
+          "name": "Raum-Entität",
+          "description": "Eine beliebige Entität des Raums, z. B. sein Status-Sensor."
+        },
+        "temperature": {
+          "name": "Temperatur",
+          "description": "Zieltemperatur in °C."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Minuten bis zur Rückkehr zur Automatik (Standard 120)."
+        }
+      }
+    },
     "set_schedule": {
       "name": "Raum-Zeitplan setzen",
-      "description": "Ändert die Komfortzeiten eines Raums. Leerer Text entfernt die Zeiten.",
+      "description": "Ändert die Komfortzeiten eines Raums. Leerer Text entfernt die Zeiten; „-“ bei einem Tag heißt: an diesem Tag kein Komfort.",
       "fields": {
         "entity_id": {
           "name": "Raum-Entität",
@@ -331,6 +484,25 @@
       "heat_demand": {
         "name": "Wärmebedarf"
       },
+      "heat_source": {
+        "name": "Wärmeerzeuger",
+        "state": {
+          "heating": "Heizt",
+          "idle": "Bereit",
+          "demand": "Bedarf",
+          "buffer_cold": "Puffer kalt",
+          "fault": "Störung"
+        }
+      },
+      "heating_time": {
+        "name": "Heizzeit"
+      },
+      "comfort_share": {
+        "name": "Komfort heute"
+      },
+      "dew_point": {
+        "name": "Taupunkt"
+      },
       "desired_preset": {
         "name": "Preset",
         "state": {
@@ -339,7 +511,8 @@
           "sleep": "Schlafen",
           "away": "Abwesend",
           "boost": "Boost",
-          "off": "Aus"
+          "off": "Aus",
+          "frost": "Frostschutz"
         }
       },
       "reason": {
@@ -364,7 +537,13 @@
           "comfort_time": "Komfortzeit",
           "learned_comfort": "Komfort (gelernt)",
           "room_empty": "Raum leer",
-          "eco_time": "Eco-Zeit"
+          "eco_time": "Eco-Zeit",
+          "frost": "Frostschutz",
+          "mould": "Schimmelschutz",
+          "owner_away": "Bewohner weg",
+          "party": "Party",
+          "guests": "Gäste",
+          "floor_preheat": "Fußboden heizt vor"
         }
       },
       "auto_resumes": {
@@ -386,6 +565,15 @@
       },
       "sleep_detection": {
         "name": "Schlaferkennung"
+      },
+      "party": {
+        "name": "Party"
+      },
+      "guests": {
+        "name": "Gäste"
+      },
+      "child_lock": {
+        "name": "Kindersicherung"
       }
     }
   }

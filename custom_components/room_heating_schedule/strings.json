@@ -19,7 +19,9 @@
           "outdoor_sensor": "Outdoor temperature",
           "summer_threshold": "Heating off from a 24 h mean of",
           "summer_hysteresis": "Heating back on below threshold minus",
-          "valve_exercise": "Exercise valves weekly in summer"
+          "valve_exercise": "Exercise valves weekly in summer",
+          "weather_entity": "Weather forecast",
+          "show_panel": "Show \"Heating\" in the sidebar"
         },
         "data_description": {
           "alarm_entity": "Alarm panel or any entity whose state says away/night/home.",
@@ -28,7 +30,39 @@
           "persons": "Home as soon as one of them is home.",
           "motion_sensors": "Recent motion also counts as \"someone home\" (guests, people without the app).",
           "outdoor_sensor": "Leave empty to heat all year.",
+          "weather_entity": "Optional. Cold forecasts start pre-heating earlier; sunny rooms skip it when sun is forecast.",
+          "show_panel": "A page with all rooms and the graphical week editor.",
           "valve_exercise": "Outside the heating season every room opens its valve for 5 minutes on Monday at 11:00, so valves do not seize."
+        },
+        "sections": {
+          "source": {
+            "name": "Heat source (read only)",
+            "description": "The integration never controls the boiler. It reads it and adapts: heat pumps get gentler, longer pre-heating and no boost peaks, pellet and wood start earlier, a cold buffer tank stops pre-heating.",
+            "data": {
+              "heat_source": "Type",
+              "source_active": "Burner / compressor running",
+              "source_flow_temp": "Flow temperature",
+              "source_fault": "Fault",
+              "source_buffer_temp": "Buffer tank temperature",
+              "source_buffer_min": "Buffer usable from",
+              "source_dhw_temp": "Hot water temperature"
+            },
+            "data_description": {
+              "source_fault": "binary_sensor on, or a sensor with an error text/code (anything but off/ok/0)."
+            }
+          },
+          "notifications": {
+            "name": "Notifications",
+            "data": {
+              "notify_entities": "Send to",
+              "notify_events": "Report",
+              "notify_persistent": "Also show in Home Assistant",
+              "window_alert_minutes": "Window open alert after"
+            },
+            "data_description": {
+              "notify_entities": "Notify entities, e.g. your phone. Leave empty for notifications in Home Assistant only."
+            }
+          }
         }
       }
     }
@@ -48,7 +82,9 @@
           "outdoor_sensor": "Outdoor temperature",
           "summer_threshold": "Heating off from a 24 h mean of",
           "summer_hysteresis": "Heating back on below threshold minus",
-          "valve_exercise": "Exercise valves weekly in summer"
+          "valve_exercise": "Exercise valves weekly in summer",
+          "weather_entity": "Weather forecast",
+          "show_panel": "Show \"Heating\" in the sidebar"
         },
         "data_description": {
           "alarm_entity": "Alarm panel or any entity whose state says away/night/home.",
@@ -57,7 +93,39 @@
           "persons": "Home as soon as one of them is home.",
           "motion_sensors": "Recent motion also counts as \"someone home\" (guests, people without the app).",
           "outdoor_sensor": "Leave empty to heat all year.",
+          "weather_entity": "Optional. Cold forecasts start pre-heating earlier; sunny rooms skip it when sun is forecast.",
+          "show_panel": "A page with all rooms and the graphical week editor.",
           "valve_exercise": "Outside the heating season every room opens its valve for 5 minutes on Monday at 11:00, so valves do not seize."
+        },
+        "sections": {
+          "source": {
+            "name": "Heat source (read only)",
+            "description": "The integration never controls the boiler. It reads it and adapts: heat pumps get gentler, longer pre-heating and no boost peaks, pellet and wood start earlier, a cold buffer tank stops pre-heating.",
+            "data": {
+              "heat_source": "Type",
+              "source_active": "Burner / compressor running",
+              "source_flow_temp": "Flow temperature",
+              "source_fault": "Fault",
+              "source_buffer_temp": "Buffer tank temperature",
+              "source_buffer_min": "Buffer usable from",
+              "source_dhw_temp": "Hot water temperature"
+            },
+            "data_description": {
+              "source_fault": "binary_sensor on, or a sensor with an error text/code (anything but off/ok/0)."
+            }
+          },
+          "notifications": {
+            "name": "Notifications",
+            "data": {
+              "notify_entities": "Send to",
+              "notify_events": "Report",
+              "notify_persistent": "Also show in Home Assistant",
+              "window_alert_minutes": "Window open alert after"
+            },
+            "data_description": {
+              "notify_entities": "Notify entities, e.g. your phone. Leave empty for notifications in Home Assistant only."
+            }
+          }
         }
       }
     }
@@ -82,9 +150,11 @@
           "data": {
             "name": "Room name",
             "room_type": "Room type",
-            "climate_entity": "Thermostat (Better Thermostat)"
+            "climate_entity": "Thermostat (Better Thermostat)",
+            "heating_type": "Heated by"
           },
           "data_description": {
+            "heating_type": "Floor heating reacts slowly: no boost peaks, earlier pre-heating. Add an extra floor heating on the next page.",
             "room_type": "Fills in a fitting schedule and settings on the next page, and suggests temperatures for the presets."
           }
         },
@@ -94,9 +164,11 @@
           "data": {
             "name": "Room name",
             "room_type": "Room type",
-            "climate_entity": "Thermostat (Better Thermostat)"
+            "climate_entity": "Thermostat (Better Thermostat)",
+            "heating_type": "Heated by"
           },
           "data_description": {
+            "heating_type": "Floor heating reacts slowly: no boost peaks, earlier pre-heating. Add an extra floor heating on the next page.",
             "room_type": "Fills in a fitting schedule and settings on the next page, and suggests temperatures for the presets."
           }
         },
@@ -150,12 +222,43 @@
                 "wakeup": "Fixed wake-up time (without detection)"
               },
               "data_description": {
-                "occupancy_sensors": "Needed for learning and sleep detection. mmWave sensors work best.",
+                "occupancy_sensors": "Presence sensors or helpers (e.g. from your own detection). Needed for learning and sleep detection.",
                 "comfort_needs_presence": "Off for bathroom and bedroom: they should be warm before you come in.",
                 "sleep_entity": "E.g. an input_boolean your own automation switches on. While it shows one of the states below, the room uses its sleep preset; fixed bedtimes are then ignored.",
                 "sleep_states": "Default \"on\". For a dropdown helper enter the option, e.g. \"Schlafen\". Case does not matter.",
                 "sleep_detection": "Asleep = someone in the room, no activity, within the sleep hours. Replaces the fixed bedtime.",
                 "activity_entities": "While any of these is on (or playing), nobody sleeps here."
+              }
+            },
+            "surfaces": {
+              "name": "Heating surfaces and people",
+              "data": {
+                "floor_climates": "Additional floor heating (Better Thermostat)",
+                "floor_lead": "Floor heating starts early by",
+                "child_locks": "Child lock entities",
+                "owners": "Room belongs to",
+                "sun_exposed": "Sunny room (south side)",
+                "party_room": "Party room"
+              },
+              "data_description": {
+                "floor_climates": "With a floor and a radiator, the floor carries the base load and starts early, the radiator covers peaks and boosts.",
+                "child_locks": "The child lock switches of the thermostats (e.g. from Better Thermostat or the TRV). One switch for all.",
+                "owners": "When all of them are away, only this room goes to eco, even if others are home.",
+                "sun_exposed": "Needs a weather forecast: no pre-heating when sun is forecast.",
+                "party_room": "Stays comfortable while the house's party switch is on."
+              }
+            },
+            "protection": {
+              "name": "Frost and mould protection",
+              "data": {
+                "frost_temp": "Never below",
+                "frost_when_off": "Also when the heating is off or in summer",
+                "mould_protection": "Mould protection from the dew point"
+              },
+              "data_description": {
+                "frost_temp": "0 = off. For basement, attic, garage. The room heats to this value plus 1 K.",
+                "frost_when_off": "Off: with the heating off (or in summer) the room may get colder.",
+                "mould_protection": "Needs a humidity sensor. When the air is close to the dew point, away and sleep are raised to eco and \"ventilate\" turns on."
               }
             },
             "climate_extras": {
@@ -209,14 +312,64 @@
         "office": "Office",
         "hallway": "Hallway",
         "guest": "Guest room",
+        "basement": "Basement",
+        "attic": "Attic",
+        "garage": "Garage",
         "other": "Other"
+      }
+    },
+    "heating_type": {
+      "options": {
+        "radiator": "Radiator",
+        "wall": "Wall heating",
+        "floor": "Floor heating"
+      }
+    },
+    "heat_source": {
+      "options": {
+        "none": "Not set",
+        "gas": "Gas",
+        "oil": "Oil",
+        "pellet": "Pellets",
+        "wood": "Wood (log, buffer)",
+        "heat_pump": "Heat pump",
+        "district": "District heating",
+        "electric": "Electric"
+      }
+    },
+    "notify_event": {
+      "options": {
+        "window_open": "Window open too long",
+        "not_warming": "Room not getting warm",
+        "offline": "Thermostat offline",
+        "battery": "Battery low",
+        "source_fault": "Heat source fault",
+        "frost": "Frost protection active"
       }
     }
   },
   "services": {
+    "set_temperature": {
+      "name": "Set room temperature for a while",
+      "description": "Sets the target of all heating surfaces of a room; automatic control resumes after the duration.",
+      "fields": {
+        "entity_id": {
+          "name": "Room entity",
+          "description": "Any entity of the room, e.g. its status sensor."
+        },
+        "temperature": {
+          "name": "Temperature",
+          "description": "Target temperature in °C."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Minutes until automatic control resumes (default 120)."
+        }
+      }
+    },
     "set_schedule": {
       "name": "Set room schedule",
-      "description": "Change the comfort times of a room. Empty text removes the times.",
+      "description": "Change the comfort times of a room. Empty text removes the times; \"-\" for a single day means no comfort that day.",
       "fields": {
         "entity_id": {
           "name": "Room entity",
@@ -331,6 +484,25 @@
       "heat_demand": {
         "name": "Heat demand"
       },
+      "heat_source": {
+        "name": "Heat source",
+        "state": {
+          "heating": "Heating",
+          "idle": "Idle",
+          "demand": "Demand",
+          "buffer_cold": "Buffer cold",
+          "fault": "Fault"
+        }
+      },
+      "heating_time": {
+        "name": "Heating time"
+      },
+      "comfort_share": {
+        "name": "Comfort today"
+      },
+      "dew_point": {
+        "name": "Dew point"
+      },
       "desired_preset": {
         "name": "Preset",
         "state": {
@@ -339,7 +511,8 @@
           "sleep": "Sleep",
           "away": "Away",
           "boost": "Boost",
-          "off": "Off"
+          "off": "Off",
+          "frost": "Frost protection"
         }
       },
       "reason": {
@@ -364,7 +537,13 @@
           "comfort_time": "Comfort time",
           "learned_comfort": "Comfort (learned)",
           "room_empty": "Room empty",
-          "eco_time": "Eco time"
+          "eco_time": "Eco time",
+          "frost": "Frost protection",
+          "mould": "Mould protection",
+          "owner_away": "Owner away",
+          "party": "Party",
+          "guests": "Guests",
+          "floor_preheat": "Floor pre-heating"
         }
       },
       "auto_resumes": {
@@ -386,6 +565,15 @@
       },
       "sleep_detection": {
         "name": "Sleep detection"
+      },
+      "party": {
+        "name": "Party"
+      },
+      "guests": {
+        "name": "Guests"
+      },
+      "child_lock": {
+        "name": "Child lock"
       }
     }
   }

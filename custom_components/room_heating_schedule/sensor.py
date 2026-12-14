@@ -28,20 +28,27 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     house = entry.runtime_data
-    async_add_entities(
-        [HouseStateSensor(house), OutdoorMeanSensor(house), HeatDemandSensor(house)]
-    )
+    house_entities: list[SensorEntity] = [
+        HouseStateSensor(house),
+        OutdoorMeanSensor(house),
+        HeatDemandSensor(house),
+    ]
+    if house.heat_source != "none":
+        house_entities.append(HeatSourceSensor(house))
+    async_add_entities(house_entities)
     for room in house.rooms.values():
-        async_add_entities(
-            [
-                RoomPresetSensor(room),
-                RoomReasonSensor(room),
-                RoomAutoResumeSensor(room),
-                RoomNextChangeSensor(room),
-                RoomPreheatSensor(room),
-            ],
-            config_subentry_id=room.room_id,
-        )
+        entities: list[SensorEntity] = [
+            RoomPresetSensor(room),
+            RoomReasonSensor(room),
+            RoomAutoResumeSensor(room),
+            RoomNextChangeSensor(room),
+            RoomPreheatSensor(room),
+            RoomHeatingTimeSensor(room),
+            RoomComfortShareSensor(room),
+        ]
+        if room.humidity_sensor:
+            entities.append(RoomDewPointSensor(room))
+        async_add_entities(entities, config_subentry_id=room.room_id)
 
 
 class HouseStateSensor(HouseEntity, SensorEntity):
@@ -97,7 +104,7 @@ class RoomPresetSensor(RoomEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         decision = self.room.decision
         target = None
-        if decision is not None and decision.preset not in (None, Preset.OFF):
+        if decision is not None and decision.preset in self.room.presets:
             target = self.room.presets[decision.preset]
         return {
             "climate_entity": self.room.climate,
@@ -163,6 +170,24 @@ class RoomReasonSensor(RoomEntity, SensorEntity):
                 else None
             ),
             "suggested_temperatures": room.suggested_temperatures(),
+            "heating_type": room.heating_type,
+            "surfaces": [e for e, _slow in room.surfaces],
+            "frost_active": room.frost_active,
+            "frost_temp": room.frost_temp or None,
+            "mould_risk": room.mould_risk,
+            "dew_point": room.dew_point,
+            "owner_away": room.owner_away,
+            "guests": room.guests,
+            "party": room.party_room and room.house.party_active,
+            "child_lock": room.child_lock_on,
+            "comfort_share_today": room.comfort_share_today,
+            "heating_hours": round(room.heat_minutes / 60, 2),
+            "min_temp": climate.attributes.get("min_temp") if climate else None,
+            "max_temp": climate.attributes.get("max_temp") if climate else None,
+            "temp_step": (
+                climate.attributes.get("target_temp_step") if climate else None
+            ),
+            "hold_minutes": 120,
             "dry_run": room.house.dry_run,
         }
 
@@ -235,3 +260,77 @@ class HeatDemandSensor(HouseEntity, SensorEntity):
                 self.house.vacation_until.isoformat() if self.house.vacation_until else None
             ),
         }
+
+
+class HeatSourceSensor(HouseEntity, SensorEntity):
+    """The heat source, read only: heating, idle, fault, buffer cold."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["heating", "idle", "demand", "buffer_cold", "fault"]
+    _attr_icon = "mdi:water-boiler"
+
+    def __init__(self, house: HouseController) -> None:
+        super().__init__(house, "heat_source")
+
+    @property
+    def native_value(self) -> str:
+        return self.house.source_status()["state"]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        status = self.house.source_status()
+        status.pop("state", None)
+        return status
+
+
+class RoomHeatingTimeSensor(RoomEntity, SensorEntity):
+    """Hours the room's thermostats were actually heating (for statistics)."""
+
+    _attr_device_class = SensorDeviceClass.DURATION
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = UnitOfTime.HOURS
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, room: RoomController) -> None:
+        super().__init__(room, "heating_time")
+
+    @property
+    def native_value(self) -> float:
+        return round(self.room.heat_minutes / 60, 2)
+
+
+class RoomComfortShareSensor(RoomEntity, SensorEntity):
+    """Share of today spent in comfort or boost."""
+
+    _attr_native_unit_of_measurement = "%"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_suggested_display_precision = 0
+    _attr_icon = "mdi:chart-donut"
+
+    def __init__(self, room: RoomController) -> None:
+        super().__init__(room, "comfort_share")
+
+    @property
+    def native_value(self) -> float | None:
+        return self.room.comfort_share_today
+
+
+class RoomDewPointSensor(RoomEntity, SensorEntity):
+    """Dew point from room temperature and humidity (mould protection)."""
+
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, room: RoomController) -> None:
+        super().__init__(room, "dew_point")
+
+    @property
+    def native_value(self) -> float | None:
+        return self.room.dew_point
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"mould_risk": self.room.mould_risk}
