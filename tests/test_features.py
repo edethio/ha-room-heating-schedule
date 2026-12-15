@@ -70,6 +70,7 @@ BATH = {
 async def test_builtin_plan_preheat_and_warmup_boost(
     hass: HomeAssistant, fake_climate: FakeClimate, freezer: FrozenDateTimeFactory
 ) -> None:
+    freezer.move_to(local(0, 4, 0))
     hass.states.async_set("binary_sensor.bad_presence", "off")
     freezer.move_to(local(0, 5, 0))
     await _setup(hass, BATH)
@@ -133,7 +134,9 @@ async def test_sleep_detection(
     hass.states.async_set("light.bedroom", "on")
     await hass.async_block_till_done()
     assert hass.states.get("binary_sensor.bad_asleep").state == "off"
-    assert _status(hass) == "eco_time"
+    # Awake and in the room, outside comfort times: Better Thermostat's
+    # "activity" preset (falls back to comfort on thermostats without it).
+    assert _status(hass) == "activity"
 
     # Switching detection off falls back to the (empty) fixed times.
     await hass.services.async_call(
@@ -145,6 +148,7 @@ async def test_sleep_detection(
 async def test_learning_auto_and_adopt(
     hass: HomeAssistant, fake_climate: FakeClimate, freezer: FrozenDateTimeFactory
 ) -> None:
+    freezer.move_to(local(0, 17, 0))
     hass.states.async_set("binary_sensor.bad_presence", "off")
     freezer.move_to(local(0, 18, 30))
     entry = await _setup(hass, {**BATH, "preheat": False, "start_boost_minutes": 0})

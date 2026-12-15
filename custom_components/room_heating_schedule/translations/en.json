@@ -21,6 +21,7 @@
           "summer_hysteresis": "Heating back on below threshold minus",
           "valve_exercise": "Exercise valves weekly in summer",
           "weather_entity": "Weather forecast",
+          "summer_from_bt": "Use Better Thermostat's outdoor threshold",
           "show_panel": "Show \"Heating\" in the sidebar"
         },
         "data_description": {
@@ -30,6 +31,7 @@
           "persons": "Home as soon as one of them is home.",
           "motion_sensors": "Recent motion also counts as \"someone home\" (guests, people without the app).",
           "outdoor_sensor": "Leave empty to heat all year.",
+          "summer_from_bt": "Each room switches off in summer at the \"Outdoor Temperature Threshold\" set in its Better Thermostat. Rooms without it use the threshold above.",
           "weather_entity": "Optional. Cold forecasts start pre-heating earlier; sunny rooms skip it when sun is forecast.",
           "show_panel": "A page with all rooms and the graphical week editor.",
           "valve_exercise": "Outside the heating season every room opens its valve for 5 minutes on Monday at 11:00, so valves do not seize."
@@ -84,6 +86,7 @@
           "summer_hysteresis": "Heating back on below threshold minus",
           "valve_exercise": "Exercise valves weekly in summer",
           "weather_entity": "Weather forecast",
+          "summer_from_bt": "Use Better Thermostat's outdoor threshold",
           "show_panel": "Show \"Heating\" in the sidebar"
         },
         "data_description": {
@@ -93,6 +96,7 @@
           "persons": "Home as soon as one of them is home.",
           "motion_sensors": "Recent motion also counts as \"someone home\" (guests, people without the app).",
           "outdoor_sensor": "Leave empty to heat all year.",
+          "summer_from_bt": "Each room switches off in summer at the \"Outdoor Temperature Threshold\" set in its Better Thermostat. Rooms without it use the threshold above.",
           "weather_entity": "Optional. Cold forecasts start pre-heating earlier; sunny rooms skip it when sun is forecast.",
           "show_panel": "A page with all rooms and the graphical week editor.",
           "valve_exercise": "Outside the heating season every room opens its valve for 5 minutes on Monday at 11:00, so valves do not seize."
@@ -287,9 +291,11 @@
             },
             "presets": {
               "name": "Preset names on the thermostat",
-              "description": "Only change if your thermostat names its presets differently.",
+              "description": "Which thermostat preset is used for each role. Home and Activity are Better Thermostat presets; without them eco and comfort are used.",
               "data": {
                 "preset_comfort": "Comfort",
+                "preset_home": "Home (base while at home)",
+                "preset_activity": "Activity (someone in the room)",
                 "preset_eco": "Eco",
                 "preset_sleep": "Sleep",
                 "preset_away": "Away",
@@ -512,7 +518,9 @@
           "away": "Away",
           "boost": "Boost",
           "off": "Off",
-          "frost": "Frost protection"
+          "frost": "Frost protection",
+          "home": "Home",
+          "activity": "Activity"
         }
       },
       "reason": {
@@ -537,7 +545,8 @@
           "comfort_time": "Comfort time",
           "learned_comfort": "Comfort (learned)",
           "room_empty": "Room empty",
-          "eco_time": "Eco time",
+          "eco_time": "Base temperature",
+          "activity": "Someone in the room",
           "frost": "Frost protection",
           "mould": "Mould protection",
           "owner_away": "Owner away",

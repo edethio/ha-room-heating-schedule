@@ -21,6 +21,12 @@ class Preset(StrEnum):
     AWAY = "away"
     BOOST = "boost"
     OFF = "off"
+    # Better Thermostat's extra presets: "home" is the base temperature while
+    # people are home, "activity" is used when someone is in the room
+    # outside its comfort times. Thermostats without them fall back to eco
+    # and comfort.
+    HOME = "home"
+    ACTIVITY = "activity"
     # Not a thermostat preset: the integration sets the frost temperature.
     FROST = "frost"
 
@@ -54,6 +60,7 @@ class Reason(StrEnum):
     PARTY = "party"
     GUESTS = "guests"
     FLOOR_PREHEAT = "floor_preheat"
+    ACTIVITY = "activity"
 
 
 class HouseState(StrEnum):
@@ -178,7 +185,9 @@ def _decide(i: RoomInputs) -> Decision:
         if i.learned_plan:
             return Decision(Preset.COMFORT, Reason.LEARNED_COMFORT)
         return Decision(Preset.COMFORT, Reason.COMFORT_TIME)
-    return Decision(Preset.ECO, Reason.ECO_TIME)
+    if i.has_occupancy and i.occupied:
+        return Decision(Preset.ACTIVITY, Reason.ACTIVITY)
+    return Decision(Preset.HOME, Reason.ECO_TIME)
 
 
 def surface_preset(d: Decision, slow: bool, preheating: bool) -> Preset | None:

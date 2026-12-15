@@ -48,9 +48,30 @@ The first matching rule wins:
 | 16 | Comfort time, room empty and "comfort only with presence" | Eco |
 | 17 | First minutes of a comfort time with warm-up boost | Boost (radiators), Comfort (floor) |
 | 18 | Pre-heat phase / comfort time | Comfort |
-| 19 | Otherwise | Eco (floor heating starts comfort earlier) |
+| 19 | Someone in the room outside comfort times | Activity |
+| 20 | Otherwise | Home (floor heating starts comfort earlier) |
 
 With mould risk, Away and Sleep are raised to Eco.
+
+### Presets (roles)
+
+The integration uses Better Thermostat's presets as they are meant:
+
+| Role | Better Thermostat preset | Used for |
+|---|---|---|
+| Comfort | `comfort` | comfort times, pre-heating, guests, party |
+| Home | `home` | base temperature while people are home |
+| Activity | `activity` | someone in the room outside comfort times |
+| Eco | `eco` | room empty during a comfort time, owner away, mould minimum |
+| Sleep | `sleep` | asleep, bedtime, alarm night mode |
+| Away | `away` | nobody home, vacation |
+| Boost | `boost` | Boost button, warm-up boost |
+
+Thermostats without `home` / `activity` use `eco` / `comfort` instead. The names can be changed per room.
+
+### Summer switch-off
+
+By default each room uses the **Outdoor Temperature Threshold** of its Better Thermostat (compared with the 24 h outdoor mean). Rooms whose thermostat has no threshold use the house threshold.
 
 ## Installation (HACS)
 
@@ -94,6 +115,8 @@ show_house: true     # optional: heating mode on top
 
 ## Kurz auf Deutsch
 
+- Rollen = BT-Presets: Komfort (Komfortzeit), Zu Hause (Grundtemperatur), Aktivität (jemand im Raum außerhalb der Komfortzeit), Eco (Raum leer / Bewohner weg), Schlafen, Abwesend, Boost.
+- Die Sommerabschaltung nutzt pro Raum die **Outdoor Temperature Threshold** aus Better Thermostat.
 - Jeder Raum wählt genau **ein Preset** von Better Thermostat; Kalibrierung und externer Sensor bleiben in BT. Alles außer Name, Raumtyp und Thermostat ist optional.
 - **Raumtypen** inkl. Keller, Dachboden, Garage füllen Zeitplan und Einstellungen vor und schlagen Temperaturen vor.
 - **Heizflächen:** Heizkörper, Wandheizung, Fußbodenheizung, auch gemischt. Der Boden trägt die Grundlast und startet früher, der Heizkörper übernimmt Spitzen.

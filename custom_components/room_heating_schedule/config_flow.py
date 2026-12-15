@@ -72,10 +72,12 @@ from .const import (
     CONF_PLAN_WEEKEND,
     CONF_PREHEAT,
     CONF_PRESENCE,
+    CONF_PRESET_ACTIVITY,
     CONF_PRESET_AWAY,
     CONF_PRESET_BOOST,
     CONF_PRESET_COMFORT,
     CONF_PRESET_ECO,
+    CONF_PRESET_HOME,
     CONF_PRESET_SLEEP,
     CONF_PRESETS,
     CONF_PROTECTION_SECTION,
@@ -96,6 +98,7 @@ from .const import (
     CONF_SOURCE_FLOW,
     CONF_SOURCE_SECTION,
     CONF_START_BOOST,
+    CONF_SUMMER_FROM_BT,
     CONF_SUMMER_HYSTERESIS,
     CONF_SUMMER_THRESHOLD,
     CONF_SUN_EXPOSED,
@@ -268,6 +271,9 @@ def _house_schema(v: dict[str, Any] | None = None) -> vol.Schema:
                 default=v.get(CONF_SUMMER_HYSTERESIS, DEFAULT_SUMMER_HYSTERESIS),
             ): _number(0, 5, 0.5, "K"),
             vol.Optional(
+                CONF_SUMMER_FROM_BT, default=bool(v.get(CONF_SUMMER_FROM_BT, True))
+            ): BooleanSelector(),
+            vol.Optional(
                 CONF_VALVE_EXERCISE, default=bool(v.get(CONF_VALVE_EXERCISE, False))
             ): BooleanSelector(),
             vol.Optional(
@@ -338,6 +344,8 @@ _SECTION_FIELDS: dict[str, tuple[str, ...]] = {
 }
 _PRESET_KEYS = (
     CONF_PRESET_COMFORT,
+    CONF_PRESET_HOME,
+    CONF_PRESET_ACTIVITY,
     CONF_PRESET_ECO,
     CONF_PRESET_SLEEP,
     CONF_PRESET_AWAY,

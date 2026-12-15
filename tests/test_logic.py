@@ -43,7 +43,11 @@ BASE = RoomInputs(
     ("changes", "expected"),
     [
         ({}, Decision(Preset.COMFORT, Reason.COMFORT_TIME)),
-        ({"comfort_time": False}, Decision(Preset.ECO, Reason.ECO_TIME)),
+        ({"comfort_time": False}, Decision(Preset.HOME, Reason.ECO_TIME)),
+        (
+            {"comfort_time": False, "has_occupancy": True, "occupied": True},
+            Decision(Preset.ACTIVITY, Reason.ACTIVITY),
+        ),
         ({"has_occupancy": True}, Decision(Preset.ECO, Reason.ROOM_EMPTY)),
         (
             {"has_occupancy": True, "occupied": True},

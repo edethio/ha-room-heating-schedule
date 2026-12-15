@@ -21,6 +21,7 @@
           "summer_hysteresis": "Heizung wieder an unter Grenze minus",
           "valve_exercise": "Ventilschutz im Sommer (wöchentlich)",
           "weather_entity": "Wettervorhersage",
+          "summer_from_bt": "Außentemperatur-Schwelle aus Better Thermostat nutzen",
           "show_panel": "„Heizung“ in der Seitenleiste zeigen"
         },
         "data_description": {
@@ -30,6 +31,7 @@
           "persons": "Zu Hause, sobald eine davon zu Hause ist.",
           "motion_sensors": "Kürzliche Bewegung zählt auch als „jemand zu Hause“ (Gäste, Personen ohne App).",
           "outdoor_sensor": "Leer lassen, um ganzjährig zu heizen.",
+          "summer_from_bt": "Jeder Raum schaltet im Sommer bei der „Outdoor Temperature Threshold“ aus seinem Better Thermostat ab. Räume ohne diesen Wert nutzen die Schwelle oben.",
           "weather_entity": "Optional. Bei kalter Vorhersage wird früher vorgeheizt; sonnige Räume lassen es bei angesagter Sonne weg.",
           "show_panel": "Eine Seite mit allen Räumen und dem grafischen Wochenplan.",
           "valve_exercise": "Außerhalb der Heizperiode öffnet jeder Raum montags um 11:00 Uhr für 5 Minuten das Ventil, damit es nicht festsitzt."
@@ -84,6 +86,7 @@
           "summer_hysteresis": "Heizung wieder an unter Grenze minus",
           "valve_exercise": "Ventilschutz im Sommer (wöchentlich)",
           "weather_entity": "Wettervorhersage",
+          "summer_from_bt": "Außentemperatur-Schwelle aus Better Thermostat nutzen",
           "show_panel": "„Heizung“ in der Seitenleiste zeigen"
         },
         "data_description": {
@@ -93,6 +96,7 @@
           "persons": "Zu Hause, sobald eine davon zu Hause ist.",
           "motion_sensors": "Kürzliche Bewegung zählt auch als „jemand zu Hause“ (Gäste, Personen ohne App).",
           "outdoor_sensor": "Leer lassen, um ganzjährig zu heizen.",
+          "summer_from_bt": "Jeder Raum schaltet im Sommer bei der „Outdoor Temperature Threshold“ aus seinem Better Thermostat ab. Räume ohne diesen Wert nutzen die Schwelle oben.",
           "weather_entity": "Optional. Bei kalter Vorhersage wird früher vorgeheizt; sonnige Räume lassen es bei angesagter Sonne weg.",
           "show_panel": "Eine Seite mit allen Räumen und dem grafischen Wochenplan.",
           "valve_exercise": "Außerhalb der Heizperiode öffnet jeder Raum montags um 11:00 Uhr für 5 Minuten das Ventil, damit es nicht festsitzt."
@@ -287,9 +291,11 @@
             },
             "presets": {
               "name": "Preset-Namen am Thermostat",
-              "description": "Nur ändern, wenn dein Thermostat seine Presets anders nennt.",
+              "description": "Welches Thermostat-Preset für welche Rolle genutzt wird. Zu Hause und Aktivität sind Better-Thermostat-Presets; fehlen sie, werden Eco und Komfort genutzt.",
               "data": {
                 "preset_comfort": "Komfort",
+                "preset_home": "Zu Hause (Grundtemperatur)",
+                "preset_activity": "Aktivität (jemand im Raum)",
                 "preset_eco": "Eco",
                 "preset_sleep": "Schlafen",
                 "preset_away": "Abwesend",
@@ -512,7 +518,9 @@
           "away": "Abwesend",
           "boost": "Boost",
           "off": "Aus",
-          "frost": "Frostschutz"
+          "frost": "Frostschutz",
+          "home": "Zu Hause",
+          "activity": "Aktivität"
         }
       },
       "reason": {
@@ -537,7 +545,8 @@
           "comfort_time": "Komfortzeit",
           "learned_comfort": "Komfort (gelernt)",
           "room_empty": "Raum leer",
-          "eco_time": "Eco-Zeit",
+          "eco_time": "Grundtemperatur",
+          "activity": "Jemand im Raum",
           "frost": "Frostschutz",
           "mould": "Schimmelschutz",
           "owner_away": "Bewohner weg",

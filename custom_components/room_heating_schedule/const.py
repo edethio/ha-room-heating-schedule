@@ -56,6 +56,8 @@ CONF_PRESET_ECO: Final = "preset_eco"
 CONF_PRESET_SLEEP: Final = "preset_sleep"
 CONF_PRESET_AWAY: Final = "preset_away"
 CONF_PRESET_BOOST: Final = "preset_boost"
+CONF_PRESET_HOME: Final = "preset_home"
+CONF_PRESET_ACTIVITY: Final = "preset_activity"
 
 DEFAULT_OCCUPANCY_TIMEOUT: Final = 30  # minutes
 DEFAULT_MAX_HOLD: Final = 4  # hours
@@ -66,6 +68,8 @@ DEFAULT_PRESETS: Final = {
     CONF_PRESET_SLEEP: "sleep",
     CONF_PRESET_AWAY: "away",
     CONF_PRESET_BOOST: "boost",
+    CONF_PRESET_HOME: "home",
+    CONF_PRESET_ACTIVITY: "activity",
 }
 
 # Runtime
@@ -344,6 +348,9 @@ BATTERY_LOW: Final = 15  # %
 
 # House-wide extras
 CONF_SHOW_PANEL: Final = "show_panel"
+# Use the "Outdoor Temperature Threshold" of each room's Better Thermostat
+# for its summer switch-off instead of the house threshold.
+CONF_SUMMER_FROM_BT: Final = "summer_from_bt"
 PANEL_URL: Final = "room-heating"
 PARTY_END_HOUR: Final = 2  # party lasts until 02:00
 DEFAULT_TEMP_HOLD: Final = 120  # minutes for -/+ on the card

@@ -12,7 +12,7 @@
  */
 
 const DOMAIN = "room_heating_schedule";
-const VERSION = "0.3.1";
+const VERSION = "0.4.0";
 const SLOT = 15; // minutes per cell in the week editor
 const SLOTS = (24 * 60) / SLOT;
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -39,7 +39,7 @@ const TEXT = {
     hintPaint: "Drag to paint comfort times, drag again over a painted area to remove.",
     legend: [
       ["warm", "Comfort", "painted time, pre-heats on its own"],
-      ["eco", "Eco", "all other times"],
+      ["eco", "Home / Activity", "other times; activity while someone is in the room"],
       ["night", "Sleep", "via sleep sensor, detection or bedtime"],
     ],
     copyMon: "Mon → Tue–Fri",
@@ -74,7 +74,7 @@ const TEXT = {
     hintPaint: "Ziehen malt Komfortzeiten, erneutes Ziehen über eine bemalte Fläche löscht sie.",
     legend: [
       ["warm", "Komfort", "bemalte Zeit, heizt selbst vor"],
-      ["eco", "Eco", "alle übrigen Zeiten"],
+      ["eco", "Zu Hause / Aktivität", "übrige Zeiten; Aktivität, wenn jemand im Raum ist"],
       ["night", "Schlafen", "über Schlafsensor, Erkennung oder Schlafenszeit"],
     ],
     copyMon: "Mo → Di–Fr",
@@ -109,6 +109,8 @@ const ACCENT = {
   comfort: "var(--rhc-warm)",
   boost: "var(--rhc-hot)",
   frost: "var(--rhc-cold)",
+  activity: "var(--rhc-warm)",
+  home: "var(--rhc-eco)",
   eco: "var(--rhc-eco)",
   sleep: "var(--rhc-night)",
   away: "var(--rhc-muted)",

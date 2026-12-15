@@ -105,7 +105,7 @@ class RoomPresetSensor(RoomEntity, SensorEntity):
         decision = self.room.decision
         target = None
         if decision is not None and decision.preset in self.room.presets:
-            target = self.room.presets[decision.preset]
+            target = self.room.preset_name(decision.preset)
         return {
             "climate_entity": self.room.climate,
             "thermostat_preset": target,
@@ -189,6 +189,8 @@ class RoomReasonSensor(RoomEntity, SensorEntity):
             ),
             "hold_minutes": 120,
             "dry_run": room.house.dry_run,
+            "season_on": room.season_on,
+            "summer_threshold": room.bt_threshold,
         }
 
 

@@ -66,10 +66,12 @@ from .const import (
     CONF_PLAN_WEEKDAYS,
     CONF_PLAN_WEEKEND,
     CONF_PREHEAT,
+    CONF_PRESET_ACTIVITY,
     CONF_PRESET_AWAY,
     CONF_PRESET_BOOST,
     CONF_PRESET_COMFORT,
     CONF_PRESET_ECO,
+    CONF_PRESET_HOME,
     CONF_PRESET_SLEEP,
     CONF_PRESETS,
     CONF_ROOM_TYPE,
@@ -87,6 +89,7 @@ from .const import (
     CONF_SOURCE_FAULT,
     CONF_SOURCE_FLOW,
     CONF_START_BOOST,
+    CONF_SUMMER_FROM_BT,
     CONF_SUMMER_HYSTERESIS,
     CONF_SUMMER_THRESHOLD,
     CONF_SUN_EXPOSED,
@@ -588,7 +591,7 @@ class HouseController(_Listeners):
             room.name
             for room in self.rooms.values()
             if room.decision is not None
-            and room.decision.preset in (Preset.COMFORT, Preset.BOOST)
+            and room.decision.preset in (Preset.COMFORT, Preset.BOOST, Preset.ACTIVITY)
         ]
 
     # -------------------------------------------------------- heat source
@@ -780,6 +783,8 @@ class RoomController(_Listeners):
                 (Preset.SLEEP, CONF_PRESET_SLEEP),
                 (Preset.AWAY, CONF_PRESET_AWAY),
                 (Preset.BOOST, CONF_PRESET_BOOST),
+                (Preset.HOME, CONF_PRESET_HOME),
+                (Preset.ACTIVITY, CONF_PRESET_ACTIVITY),
             )
         }
         self.bedtime = parse_time(self.config.get(CONF_BEDTIME))
@@ -872,6 +877,10 @@ class RoomController(_Listeners):
         self.owner_away = False
         self._owner_away_since: datetime | None = None
         self.floor_preheating = False
+        self.bt_threshold_entity: str | None = None
+        self.bt_threshold: float | None = None
+        self.season_on: bool = house.season_on
+        self._own_season = False
         self._since: dict[str, datetime] = {}
         self._battery_entities: list[str] = []
 
@@ -983,6 +992,53 @@ class RoomController(_Listeners):
 
     # ----------------------------------------------------------- lifecycle
     @callback
+    def _find_bt_threshold(self) -> str | None:
+        """Better Thermostat's "Outdoor Temperature Threshold" number entity."""
+        from homeassistant.helpers import entity_registry as er
+
+        reg = er.async_get(self.hass)
+        entry = reg.async_get(self.climate)
+        if entry is None or entry.device_id is None:
+            return None
+        for other in er.async_entries_for_device(reg, entry.device_id):
+            if other.domain != "number":
+                continue
+            text = " ".join(
+                str(v).casefold()
+                for v in (other.entity_id, other.original_name, other.translation_key)
+                if v
+            )
+            if "outdoor" in text and "threshold" in text:
+                return other.entity_id
+        return None
+
+    def _compute_season(self) -> bool:
+        """Per room summer switch-off, from Better Thermostat's threshold."""
+        house = self.house
+        self.bt_threshold = None
+        if house.config.get(CONF_SUMMER_FROM_BT, True) and self.bt_threshold_entity:
+            st = self.hass.states.get(self.bt_threshold_entity)
+            try:
+                self.bt_threshold = float(st.state) if st is not None else None
+            except ValueError:
+                self.bt_threshold = None
+        if self.bt_threshold is None:
+            self.season_on = house.season_on
+            self._own_season = False
+            return self.season_on
+        if not self._own_season and house.outdoor_mean is not None:
+            # First evaluation with the room's own threshold: no hysteresis.
+            self._own_season = True
+            self.season_on = house.outdoor_mean < self.bt_threshold
+            return self.season_on
+        self.season_on = heating_season(
+            house.outdoor_mean,
+            self.season_on,
+            self.bt_threshold,
+            float(house.config.get(CONF_SUMMER_HYSTERESIS, DEFAULT_SUMMER_HYSTERESIS)),
+        )
+        return self.season_on
+
     def _find_battery_entities(self) -> list[str]:
         """Battery sensors on the same devices as the room's thermostats."""
         from homeassistant.helpers import entity_registry as er
@@ -1008,6 +1064,7 @@ class RoomController(_Listeners):
             )
         )
         self._battery_entities = self._find_battery_entities()
+        self.bt_threshold_entity = self._find_bt_threshold()
         others = [
             *self.occupancy_sensors,
             *self.window_sensors,
@@ -1015,6 +1072,7 @@ class RoomController(_Listeners):
             *_as_list(self.sleep_entity),
             *self.owners,
             *self.child_locks,
+            *_as_list(self.bt_threshold_entity),
             *_as_list(self.humidity_sensor),
             *_as_list(self.config.get(CONF_SCHEDULE)),
         ]
@@ -1391,6 +1449,7 @@ class RoomController(_Listeners):
         if self.decision is not None and self.decision.preset in (
             Preset.COMFORT,
             Preset.BOOST,
+            Preset.ACTIVITY,
         ):
             self.comfort_minutes_today += 1
         heating = False
@@ -1514,7 +1573,7 @@ class RoomController(_Listeners):
             enabled=self.enabled,
             window_open=self.window_open,
             heating_mode=self.house.heating_mode,
-            heating_season=self.house.season_on,
+            heating_season=self._compute_season(),
             house_state=self.house.state,
             boost_active=self.boost_until is not None,
             hold_active=self.hold_until is not None,
@@ -1582,8 +1641,8 @@ class RoomController(_Listeners):
                 await self._command("set_temperature", {"temperature": target_temp}, entity)
             return
 
-        target = self.presets[preset]
         available = state.attributes.get("preset_modes") or []
+        target = self.preset_name(preset, available)
         if available and target not in available:
             if target not in self._warned:
                 self._warned.add(target)
@@ -1598,6 +1657,21 @@ class RoomController(_Listeners):
             return
         if state.attributes.get("preset_mode") != target:
             await self._command("set_preset_mode", {"preset_mode": target}, entity)
+
+    def preset_name(self, preset: Preset, available: list[str] | None = None) -> str:
+        """Thermostat preset for a role, falling back when it is missing.
+
+        "home" falls back to eco and "activity" to comfort, so thermostats
+        without Better Thermostat's extra presets keep working.
+        """
+        if available is None:
+            st = self.hass.states.get(self.climate)
+            available = (st.attributes.get("preset_modes") if st else None) or []
+        name = self.presets[preset]
+        fallback = {Preset.HOME: Preset.ECO, Preset.ACTIVITY: Preset.COMFORT}
+        if available and name not in available and preset in fallback:
+            return self.presets[fallback[preset]]
+        return name
 
     async def _command(
         self, service: str, data: dict[str, Any], entity: str | None = None

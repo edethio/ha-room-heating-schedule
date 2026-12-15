@@ -271,3 +271,60 @@ async def test_schedule_day_without_comfort(
     await hass.async_block_till_done()
     assert next(iter(entry.subentries.values())).data["plan_days"]["mon"] == "-"
     assert _status(hass) == "eco_time"
+
+
+async def test_bt_presets_and_threshold(
+    hass: HomeAssistant, fake_climate: FakeClimate, freezer: FrozenDateTimeFactory
+) -> None:
+    """Better Thermostat's home/activity presets and outdoor threshold are used."""
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    bt_entry = MockConfigEntry(domain="better_thermostat")
+    bt_entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=bt_entry.entry_id, identifiers={("better_thermostat", "bad")}
+    )
+    reg = er.async_get(hass)
+    hass.states.async_remove(CLIMATE)  # registry would pick climate.thimo_2
+    climate_entry = reg.async_get_or_create(
+        "climate", "better_thermostat", "bad_climate",
+        suggested_object_id=CLIMATE.split(".", 1)[1], device_id=device.id,
+        config_entry=bt_entry,
+    )
+    number = reg.async_get_or_create(
+        "number", "better_thermostat", "bad_threshold",
+        suggested_object_id="bad_outdoor_temperature_threshold",
+        original_name="Outdoor Temperature Threshold", device_id=device.id,
+        config_entry=bt_entry,
+    )
+    assert climate_entry.entity_id == CLIMATE, climate_entry.entity_id
+    hass.states.async_set(number.entity_id, "20")
+    # This thermostat offers Better Thermostat's extra presets.
+    import custom_components.room_heating_schedule  # noqa: F401
+
+    from . import conftest
+
+    conftest.PRESETS.extend(["home", "activity"])
+    try:
+        fake_climate.set("heat", "eco", 18.0)
+        hass.states.async_set("sensor.aussen", "18")
+        freezer.move_to(local(0, 12, 0))
+        await _setup(
+            hass,
+            {**BATH, "occupancy_sensors": []},
+            {"outdoor_sensor": "sensor.aussen", "summer_threshold": 16},
+        )
+        # House threshold 16 °C would already mean summer; BT's 20 °C does not.
+        attrs = hass.states.get("sensor.bad_status").attributes
+        assert attrs["summer_threshold"] == 20.0
+        assert _status(hass) == "eco_time"
+        assert fake_climate.state.attributes["preset_mode"] == "home"
+
+        # BT threshold lowered below the outdoor mean: the room switches off.
+        hass.states.async_set(number.entity_id, "15")
+        await hass.async_block_till_done()
+        assert _status(hass) == "summer"
+    finally:
+        del conftest.PRESETS[-2:]
