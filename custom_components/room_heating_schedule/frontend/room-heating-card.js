@@ -12,7 +12,7 @@
  */
 
 const DOMAIN = "room_heating_schedule";
-const VERSION = "0.3.0";
+const VERSION = "0.3.1";
 const SLOT = 15; // minutes per cell in the week editor
 const SLOTS = (24 * 60) / SLOT;
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -37,6 +37,11 @@ const TEXT = {
     guests: "Guests",
     days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
     hintPaint: "Drag to paint comfort times, drag again over a painted area to remove.",
+    legend: [
+      ["warm", "Comfort", "painted time, pre-heats on its own"],
+      ["eco", "Eco", "all other times"],
+      ["night", "Sleep", "via sleep sensor, detection or bedtime"],
+    ],
     copyMon: "Mon → Tue–Fri",
     today: "Today",
     house: "House",
@@ -67,6 +72,11 @@ const TEXT = {
     guests: "Gäste",
     days: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
     hintPaint: "Ziehen malt Komfortzeiten, erneutes Ziehen über eine bemalte Fläche löscht sie.",
+    legend: [
+      ["warm", "Komfort", "bemalte Zeit, heizt selbst vor"],
+      ["eco", "Eco", "alle übrigen Zeiten"],
+      ["night", "Schlafen", "über Schlafsensor, Erkennung oder Schlafenszeit"],
+    ],
     copyMon: "Mo → Di–Fr",
     today: "Heute",
     house: "Haus",
@@ -550,6 +560,13 @@ const PANEL_STYLE = `
   .grid .c.last { border-radius: 0 6px 6px 0; }
   .hours { display: grid; grid-template-columns: 30px repeat(24, minmax(0, 1fr)); font-size: 0.65rem; color: var(--secondary-text-color); }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.8rem; color: var(--secondary-text-color); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend b { color: var(--primary-text-color); font-weight: 500; }
+  .sw { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  .sw.warm { background: var(--rhc-warm); }
+  .sw.eco { background: var(--secondary-background-color); box-shadow: inset 0 0 0 1px var(--divider-color, #ccc); }
+  .sw.night { background: var(--rhc-night); }
   .sum { font-size: 0.75rem; color: var(--secondary-text-color); line-height: 1.5; }
 `;
 
@@ -684,6 +701,7 @@ class RoomHeatingPanel extends HTMLElement {
       <div class="muted" style="font-size:.8rem">${esc(t.hintPaint)}</div>
       <div class="hours">${hours}</div>
       <div class="grid">${cells}</div>
+      <div class="legend">${t.legend.map(([c, n, d]) => `<span><i class="sw ${c}"></i><b>${esc(n)}</b> ${esc(d)}</span>`).join("")}</div>
       <div class="sum">${this._draft.map((s, i) => `<b>${t.days[i]}</b> ${formatPlan(s) || "–"}`).join(" · ")}</div>
       <div class="actions">
         <button class="pill" data-a="copy">${esc(t.copyMon)}</button>
